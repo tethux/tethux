@@ -89,7 +89,8 @@ The multicall binary also embeds Dynamips. Dynamips v0.2.28 requires the
 matching native `dynamips-bindings` pkg-config package; native archives are
 not bundled in the Go module. The Nix shells fetch the checksum-pinned Linux
 amd64 native release and supply libelf, libpcap, libnsl, and the C++ runtime.
-Shitnet uses its pinned native pkg-config package. No sibling checkout is required.
+On Linux amd64, Shitnet bundles its native archive and headers in the Go module.
+No sibling checkout is required.
 
 Outside Nix, install the development libraries (`libelf-dev`, `libpcap-dev`,
 `libnsl-dev`, and `libvirt-dev` on Debian/Ubuntu) and extract the matching

@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package tethux.runtime;
+
+option go_package = "github.com/tethux/tethux/runtime/pb;runtimepb";
+
+service Runtime {
+  rpc Status(StatusRequest) returns (StatusResponse);
+
+  rpc ApplyTopology(ApplyRequest) returns (ApplyResponse);
+
+  rpc PrepareLink(LinkRequest) returns (LinkResponse);
+
+  rpc DeleteTopology(DeleteRequest) returns (DeleteResponse);
+
+  rpc Console(stream ConsoleData) returns (stream ConsoleData);
+}
+
+// Placeholder payloads for the runtime API scaffold.
+message StatusRequest {}
+message StatusResponse {}
+message ApplyRequest {}
+message ApplyResponse {}
+message LinkRequest {}
+message LinkResponse {}
+message DeleteRequest {}
+message DeleteResponse {}
+message ConsoleData {}

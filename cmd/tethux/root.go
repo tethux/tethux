@@ -4,6 +4,8 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/tethux/tethux/cmd/bridge"
+	"github.com/tethux/tethux/cmd/pki"
+	"github.com/tethux/tethux/cmd/runtime"
 	"github.com/tethux/tethux/cmd/topology"
 	"github.com/tethux/tethux/cmd/virt"
 )
@@ -18,7 +20,7 @@ Acts as a standard subcommand suite, or dispatches directly to a
 component when invoked via a matching symlink (argv[0]).`,
 	}
 
-	cmd.AddCommand(virt.NewRootCmd(), bridge.NewRootCmd(), topology.NewRootCmd())
+	cmd.AddCommand(virt.NewRootCmd(), bridge.NewRootCmd(), topology.NewRootCmd(), runtime.NewRootCmd(), pki.NewRootCmd())
 
 	return cmd
 }

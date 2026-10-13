@@ -1,0 +1,10 @@
+version: v2
+plugins:
+  - local: protoc-gen-go
+    out: .
+    opt:
+      - module=github.com/tethux/tethux
+  - local: protoc-gen-go-drpc
+    out: .
+    opt:
+      - module=github.com/tethux/tethux

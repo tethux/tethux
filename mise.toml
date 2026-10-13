@@ -1,6 +1,9 @@
 [tools]
 go = "1.26.5"
-
+protoc = "29.6"
+buf = "1.66.0"
+"go:google.golang.org/protobuf/cmd/protoc-gen-go" = "v1.36.5"
+"go:storj.io/drpc/cmd/protoc-gen-go-drpc" = "v0.0.34"
 golangci-lint = "2.10.1"
 ripgrep = "latest"
 "github:dagger/dagger" = "0.21.4"
@@ -45,6 +48,26 @@ run = "go run -tags debug ./cmd/bridge/main"
 [tasks."run:virt"]
 description = "Run standalone virt"
 run = "go run -tags debug ./cmd/virt/main"
+
+[tasks."run:runtime"]
+description = "Run the runtime CLI scaffold"
+run = "go run ./cmd/runtime/main"
+
+[tasks.proto]
+description = "Generate runtime protobuf and DRPC bindings"
+run = [
+  "buf generate runtime/proto --template runtime/proto/buf.gen.yaml",
+  "goimports -w runtime/pb",
+  "gofumpt -w runtime/pb",
+]
+
+[tasks."fmt:proto"]
+description = "Format runtime protobuf files"
+run = "buf format runtime/proto -w"
+
+[tasks."lint:proto"]
+description = "Lint runtime protobuf files"
+run = "buf lint runtime/proto"
 
 # build
 
