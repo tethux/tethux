@@ -6,10 +6,9 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
-	"net/netip"
-	"strings"
 
 	"github.com/tethux/tethux/internal/bootstrap/errs"
+	"github.com/tethux/tethux/internal/runtimeid"
 )
 
 type runtimeMaterial struct {
@@ -62,21 +61,8 @@ func generateRuntimeIdentity(id string) (runtimeMaterial, error) {
 }
 
 func validateRuntimeID(id string) error {
-	if id == "" || len(id) > 253 {
+	if !runtimeid.Valid(id) {
 		return errs.New("validate runtime identity", errs.ErrInvalidIdentity, id)
-	}
-	if _, parseErr := netip.ParseAddr(id); parseErr == nil {
-		return errs.New("validate runtime identity", errs.ErrInvalidIdentity, id)
-	}
-	for label := range strings.SplitSeq(id, ".") {
-		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
-			return errs.New("validate runtime identity", errs.ErrInvalidIdentity, id)
-		}
-		for _, char := range label {
-			if (char < 'a' || char > 'z') && (char < '0' || char > '9') && char != '-' {
-				return errs.New("validate runtime identity", errs.ErrInvalidIdentity, id)
-			}
-		}
 	}
 	return nil
 }

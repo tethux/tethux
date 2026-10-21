@@ -8,7 +8,35 @@ mise run run:runtime
 mise exec -- go run -tags debug ./cmd/tethux runtime --help
 ```
 
-Serving, configuration loading, and client commands are not implemented yet.
+Serving and peer connections are not implemented yet.
+
+Each instance has its own `config.toml` beside its identity files:
+
+```toml
+id = "runtime-a"
+listen = "runtime.sock"
+
+[peers]
+runtime-b = "../runtime-b/runtime.sock"
+```
+
+Addresses infer their transport: paths use Unix sockets, and `host:port` uses
+TCP. Explicit `unix:` and `tcp:` prefixes are optional. TCP IPv6 addresses
+use brackets, for example `[::1]:8401`. Paths resolve relative to the config
+directory. The default files are `identity.crt`, `identity.key`, and `ca.crt`;
+state belongs in `state/` beside them. Peer names are expected certificate IDs.
+Unknown TOML fields, invalid IDs, self-peers, and invalid addresses are rejected.
+
+Validate a config and inspect its resolved endpoints and paths:
+
+```sh
+mise exec -- go run ./cmd/runtime/main config --config ./data/runtime-a/config.toml
+```
+
+This command reads only the TOML config. It does not load certificates, create
+state directories, or open sockets. Copy `examples/distributed/runtime-a/config.toml`
+and `examples/distributed/runtime-b/config.toml` to their respective instance
+directories under `data/` for local use.
 
 The offline authentication commands create a CA, generate runtime keys and
 CSRs, and issue runtime certificates:

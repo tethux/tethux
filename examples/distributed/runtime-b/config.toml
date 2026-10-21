@@ -1,0 +1,5 @@
+id = "runtime-b"
+listen = "runtime.sock"
+
+[peers]
+runtime-a = "../runtime-a/runtime.sock"
