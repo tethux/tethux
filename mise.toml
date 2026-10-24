@@ -50,15 +50,17 @@ description = "Run standalone virt"
 run = "go run -tags debug ./cmd/virt/main"
 
 [tasks."run:runtime"]
-description = "Run the runtime CLI scaffold"
+description = "Run the runtime CLI"
 run = "go run ./cmd/runtime/main"
 
 [tasks.proto]
 description = "Generate runtime protobuf and DRPC bindings"
 run = [
   "buf generate runtime/proto --template runtime/proto/buf.gen.yaml",
-  "goimports -w runtime/pb",
-  "gofumpt -w runtime/pb",
+  "goimports -w runtime/pb/*.go",
+  # A second pass settles spacing after gofumpt regroups generated declarations.
+  "gofumpt -w runtime/pb/*.go",
+  "gofumpt -w runtime/pb/*.go",
 ]
 
 [tasks."fmt:proto"]
@@ -112,6 +114,10 @@ run = "go run ./tools/ci laptop --runtime ${RUNTIME:?set RUNTIME=docker or podma
 [tasks."test:integration:local"]
 description = "Opt-in archived provider, bridge-backend, and topology integration run"
 run = "go run ./tools/ci run local --integration --runtime ${RUNTIME:?set RUNTIME=docker or podman}"
+
+[tasks."test:runtime"]
+description = "Check authenticated runtime commands and native Shitnet networking"
+run = "go run ./tools/ci task test-runtime"
 
 [tasks."test:bridge"]
 description = "Run bridge unit and parser tests"

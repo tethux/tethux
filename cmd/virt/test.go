@@ -20,6 +20,7 @@ import (
 	ciframework "github.com/tethux/tethux/internal/ci"
 	libvirt "github.com/tethux/tethux/virt"
 	"github.com/tethux/tethux/virt/container"
+	containererrs "github.com/tethux/tethux/virt/container/errs"
 )
 
 var defaultTestImages = []string{
@@ -287,6 +288,16 @@ func runImageTest(ctx context.Context, writer *eventWriter, p container.Containe
 		return nil
 	}); err != nil {
 		return err
+	}
+	if statusErr := call("exec-exit-status", func() error {
+		stdout, stderr, execErr := p.Exec(ctx, node.ID, []string{"sh", "-c", "printf out; printf err >&2; exit 7"}, nil, nil)
+		var status *containererrs.ExecExitError
+		if !errors.Is(execErr, containererrs.ErrExecFailed) || !errors.As(execErr, &status) || status.Code != 7 || string(stdout) != "out" || string(stderr) != "err" {
+			return containererrs.Wrap(p.Info().Name, containererrs.ErrExecFailed, "expected exit 7 and preserved output", execErr)
+		}
+		return nil
+	}); statusErr != nil {
+		return statusErr
 	}
 	if err := call("logs", func() (logErr error) {
 		reader, err := p.Logs(ctx, node.ID, nil)

@@ -18,6 +18,7 @@ and examples live in the README nearest each subsystem.
 | `cmd/` | Public CLI packages and executable entrypoints | [`cmd/README.md`](cmd/README.md) |
 | `cmd/bridge/` | Ethernet switch and namespace/container bridge commands | [`cmd/bridge/README.md`](cmd/bridge/README.md) |
 | `cmd/topology/` | TOML and Lua topology commands | [`cmd/topology/README.md`](cmd/topology/README.md) |
+| `cmd/runtime/` | Authenticated runtime startup, status, and topology control | [`cmd/runtime/README.md`](cmd/runtime/README.md) |
 | `cmd/virt/` | Container, libvirt, and Dynamips management CLI | [`cmd/virt/README.md`](cmd/virt/README.md) |
 | `bridge/` | Public Ethernet switch, transports, and network primitives | [README](bridge/README.md) · [Go reference](https://pkg.go.dev/github.com/tethux/tethux/bridge) |
 | `topology/` | Topology model, TOML/Lua decoding, and local execution across workload providers | [README](topology/README.md) · [Go reference](https://pkg.go.dev/github.com/tethux/tethux/topology) |
@@ -43,6 +44,9 @@ and examples live in the README nearest each subsystem.
 - a libvirt domain provider with lifecycle events, storage preparation, serial
   consoles, SPICE displays, and bridged networking;
 - Shitnet IPv4 endpoints with native ARP/ICMP replies and UDP Ethernet links;
+- per-instance runtime configuration, offline CA bootstrap, and mTLS DRPC over
+  Unix sockets or TCP, with local Dynamips/Shitnet topology apply/listing and
+  Shitnet exec and console access;
 - embedded Dynamips routers with persistent NVRAM/disks, enhanced consoles,
   Ethernet links, and a real IOS topology CI suite;
 - JSON Lines provider tests covering two images and every provider operation;
@@ -122,6 +126,13 @@ Shitnet, and Dynamips nodes with Ethernet links on one Linux host. See the
 [topology README](topology/README.md) for bidirectional ping examples, TOML fields,
 the Lua DSL, and library usage.
 
+For long-running Shitnet or Dynamips topologies, follow the
+[runtime setup guide](cmd/runtime/README.md). Each instance has its own config,
+identity, socket, and state directory. The runtime CLI can apply and list
+topologies, run Shitnet commands with `runtime exec`, and attach a prompt with
+`runtime console`. The guide keeps development identities and state under the
+gitignored `data/` directory.
+
 Run the router example with an unpacked local IOS image:
 
 ```bash
@@ -148,8 +159,12 @@ go run ./cmd/tethux --help
 ```
 
 The matching `tools/ci task check` workflow is a typed Go declaration of every
-format, lint, test, and build step. Mise only selects the pinned tools and calls
-that workflow.
+format, protobuf formatting/lint, build, test, and runtime integration step.
+Mise selects the tools and calls that workflow. `mise run test:runtime` builds
+the CLI and runs the focused race-enabled runtime checks: offline certificates,
+mTLS peer verification, topology apply/listing, and real Shitnet ping/ARP through
+both RPC and the `exec`/`console` commands. These checks run unprivileged on
+localhost without VPN access or external images.
 
 Build the primary multicall binary:
 

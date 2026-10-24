@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	native "github.com/tethux/shitnet"
+	"github.com/tethux/shitnet/console"
 	nativeerrs "github.com/tethux/shitnet/errs"
 	"github.com/tethux/tethux/bridge"
 	"github.com/tethux/tethux/virt"
@@ -27,6 +28,7 @@ type endpoint struct {
 	cancel  context.CancelFunc
 	done    chan struct{}
 	failure error
+	console *console.Controller
 }
 
 // Info reports endpoint capabilities.
@@ -100,6 +102,7 @@ func (a *Adapter) Start(ctx context.Context, id string) error {
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	node.port, node.cancel, node.done, node.state, node.failure = port, cancel, make(chan struct{}), virt.NodeRunning, nil
+	node.console = console.New(node.stack, native.Config{IP: node.cfg.IP, MAC: node.cfg.MAC}, id)
 	go node.run(runCtx, port, node.done)
 	return nil
 }
@@ -107,10 +110,6 @@ func (a *Adapter) Start(ctx context.Context, id string) error {
 func (node *endpoint) run(ctx context.Context, port bridge.Port, done chan struct{}) {
 	var failure error
 	defer func() {
-		closeErr := port.Close()
-		if !errors.Is(closeErr, net.ErrClosed) {
-			failure = errors.Join(failure, closeErr)
-		}
 		node.mu.Lock()
 		if ctx.Err() != nil {
 			failure = nil
@@ -119,40 +118,98 @@ func (node *endpoint) run(ctx context.Context, port bridge.Port, done chan struc
 		node.mu.Unlock()
 		close(done)
 	}()
-	for ctx.Err() == nil {
-		frame, readErr := port.ReadFrame()
-		if readErr != nil {
-			var timeout net.Error
-			if errors.As(readErr, &timeout) && timeout.Timeout() {
-				continue
+	frames := make(chan []byte)
+	readerErrors := make(chan error, 1)
+	readerDone := make(chan struct{})
+	readerCtx, cancelReader := context.WithCancel(ctx)
+	go func() {
+		defer close(readerDone)
+		for readerCtx.Err() == nil {
+			frame, readErr := port.ReadFrame()
+			if readErr != nil {
+				var timeout net.Error
+				if errors.As(readErr, &timeout) && timeout.Timeout() {
+					continue
+				}
+				readerErrors <- readErr
+				return
 			}
+			select {
+			case frames <- frame:
+			case <-readerCtx.Done():
+				return
+			}
+		}
+	}()
+	defer func() {
+		cancelReader()
+		closeErr := port.Close()
+		if !errors.Is(closeErr, net.ErrClosed) {
+			failure = errors.Join(failure, closeErr)
+		}
+		<-readerDone
+		node.mu.Lock()
+		node.console.Close()
+		node.mu.Unlock()
+	}()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case readErr := <-readerErrors:
 			failure = readErr
 			return
-		}
-		if len(frame) < 14 {
-			continue
+		case frame := <-frames:
+			if len(frame) < 14 {
+				continue
+			}
+			node.mu.Lock()
+			receiveErr := node.stack.Receive(frame)
+			if errors.Is(receiveErr, nativeerrs.ErrInvalidPacket) {
+				receiveErr = nil
+			}
+			node.mu.Unlock()
+			if receiveErr != nil {
+				failure = receiveErr
+				return
+			}
+		case request := <-node.console.Requests():
+			node.console.Handle(request)
+		case <-node.console.NextPing():
+			node.console.Tick()
+		case <-node.console.Canceled():
+			node.console.Cancel()
 		}
 		node.mu.Lock()
-		receiveErr := node.stack.Receive(frame)
-		// Malformed Ethernet input is discarded at the native packet boundary.
-		if errors.Is(receiveErr, nativeerrs.ErrInvalidPacket) {
-			receiveErr = nil
-		}
-		frames, drainErr := node.drain()
+		outgoing, drainErr := node.drain()
 		node.mu.Unlock()
-		if receiveErr != nil || drainErr != nil {
-			failure = errors.Join(receiveErr, drainErr)
+		if drainErr != nil {
+			failure = drainErr
 			return
 		}
-		if writeErr := writeFrames(port, frames); writeErr != nil {
+		if writeErr := writeFrames(port, outgoing); writeErr != nil {
 			failure = writeErr
 			return
 		}
 	}
 }
 
+// Console borrows command access until the endpoint stops. Calls must be externally serialized.
+func (a *Adapter) Console(ctx context.Context, id string) (*console.Controller, error) {
+	node, lookupErr := a.lookup(ctx, id)
+	if lookupErr != nil {
+		return nil, lookupErr
+	}
+	node.mu.Lock()
+	defer node.mu.Unlock()
+	if node.state != virt.NodeRunning {
+		return nil, errs.New("open console", errs.ErrState, id)
+	}
+	return node.console, nil
+}
+
 func (node *endpoint) drain() ([][]byte, error) {
-	// Consume native notifications even when no console is attached.
+	// Forward notifications through the existing event drain.
 	for {
 		poll, pollErr := node.stack.PollEvent()
 		if pollErr != nil {
@@ -161,6 +218,7 @@ func (node *endpoint) drain() ([][]byte, error) {
 		if !poll.Available {
 			break
 		}
+		node.console.Event(poll.Event)
 	}
 	var frames [][]byte
 	for {

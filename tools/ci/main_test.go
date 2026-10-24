@@ -74,11 +74,19 @@ func TestRepositoryCheckIsOneDeclarativeWorkflow(t *testing.T) {
 	if err := ciframework.ValidateWorkflow(workflow); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"goimports-check", "repolint-architecture", "go-lint", "go-test", "build-tethux", "build-ci"} {
+	for _, name := range []string{"goimports-check", "repolint-architecture", "go-lint", "go-test", "build-tethux", "build-runtime", "build-ci", "proto-format", "proto-lint", "runtime-integration", "runtime-topology"} {
 		step := workflowStep(t, &workflow, name)
 		if step.Command == "mise" || step.Timeout == 0 {
 			t.Fatalf("step %q is not a complete command declaration: %+v", name, step)
 		}
+	}
+	runtimeStep := workflowStep(t, &workflow, "runtime-integration")
+	if !slices.Contains(runtimeStep.Args, "-race") || !slices.Contains(runtimeStep.Args, "./runtime") {
+		t.Fatalf("runtime integration must exercise the race detector: %#v", runtimeStep)
+	}
+	topologyStep := workflowStep(t, &workflow, "runtime-topology")
+	if !slices.Contains(topologyStep.Args, "--tethux") || !slices.Equal(topologyStep.DependsOn, []string{"runtime-integration"}) {
+		t.Fatalf("runtime topology must exercise the built CLI: %#v", topologyStep)
 	}
 	architecture := workflowStep(t, &workflow, "repolint-architecture")
 	if architecture.Command != "go" || !slices.Contains(architecture.Args, "--require-rules="+requiredArchitectureRules) || !slices.Contains(architecture.Args, ".repolint-architecture.toml") {

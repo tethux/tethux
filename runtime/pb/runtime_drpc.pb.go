@@ -41,6 +41,7 @@ type DRPCRuntimeClient interface {
 
 	Status(ctx context.Context, in *StatusRequest) (*StatusResponse, error)
 	ApplyTopology(ctx context.Context, in *ApplyRequest) (*ApplyResponse, error)
+	Topologies(ctx context.Context, in *TopologiesRequest) (*TopologiesResponse, error)
 	PrepareLink(ctx context.Context, in *LinkRequest) (*LinkResponse, error)
 	DeleteTopology(ctx context.Context, in *DeleteRequest) (*DeleteResponse, error)
 	Console(ctx context.Context) (DRPCRuntime_ConsoleClient, error)
@@ -68,6 +69,15 @@ func (c *drpcRuntimeClient) Status(ctx context.Context, in *StatusRequest) (*Sta
 func (c *drpcRuntimeClient) ApplyTopology(ctx context.Context, in *ApplyRequest) (*ApplyResponse, error) {
 	out := new(ApplyResponse)
 	err := c.cc.Invoke(ctx, "/tethux.runtime.Runtime/ApplyTopology", drpcEncoding_File_runtime_proto{}, in, out)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *drpcRuntimeClient) Topologies(ctx context.Context, in *TopologiesRequest) (*TopologiesResponse, error) {
+	out := new(TopologiesResponse)
+	err := c.cc.Invoke(ctx, "/tethux.runtime.Runtime/Topologies", drpcEncoding_File_runtime_proto{}, in, out)
 	if err != nil {
 		return nil, err
 	}
@@ -134,6 +144,7 @@ func (x *drpcRuntime_ConsoleClient) RecvMsg(m *ConsoleData) error {
 type DRPCRuntimeServer interface {
 	Status(context.Context, *StatusRequest) (*StatusResponse, error)
 	ApplyTopology(context.Context, *ApplyRequest) (*ApplyResponse, error)
+	Topologies(context.Context, *TopologiesRequest) (*TopologiesResponse, error)
 	PrepareLink(context.Context, *LinkRequest) (*LinkResponse, error)
 	DeleteTopology(context.Context, *DeleteRequest) (*DeleteResponse, error)
 	Console(DRPCRuntime_ConsoleStream) error
@@ -146,6 +157,10 @@ func (s *DRPCRuntimeUnimplementedServer) Status(context.Context, *StatusRequest)
 }
 
 func (s *DRPCRuntimeUnimplementedServer) ApplyTopology(context.Context, *ApplyRequest) (*ApplyResponse, error) {
+	return nil, drpcerr.WithCode(errors.New("Unimplemented"), drpcerr.Unimplemented)
+}
+
+func (s *DRPCRuntimeUnimplementedServer) Topologies(context.Context, *TopologiesRequest) (*TopologiesResponse, error) {
 	return nil, drpcerr.WithCode(errors.New("Unimplemented"), drpcerr.Unimplemented)
 }
 
@@ -163,7 +178,7 @@ func (s *DRPCRuntimeUnimplementedServer) Console(DRPCRuntime_ConsoleStream) erro
 
 type DRPCRuntimeDescription struct{}
 
-func (DRPCRuntimeDescription) NumMethods() int { return 5 }
+func (DRPCRuntimeDescription) NumMethods() int { return 6 }
 
 func (DRPCRuntimeDescription) Method(n int) (string, drpc.Encoding, drpc.Receiver, interface{}, bool) {
 	switch n {
@@ -186,6 +201,15 @@ func (DRPCRuntimeDescription) Method(n int) (string, drpc.Encoding, drpc.Receive
 					)
 			}, DRPCRuntimeServer.ApplyTopology, true
 	case 2:
+		return "/tethux.runtime.Runtime/Topologies", drpcEncoding_File_runtime_proto{},
+			func(srv interface{}, ctx context.Context, in1, in2 interface{}) (drpc.Message, error) {
+				return srv.(DRPCRuntimeServer).
+					Topologies(
+						ctx,
+						in1.(*TopologiesRequest),
+					)
+			}, DRPCRuntimeServer.Topologies, true
+	case 3:
 		return "/tethux.runtime.Runtime/PrepareLink", drpcEncoding_File_runtime_proto{},
 			func(srv interface{}, ctx context.Context, in1, in2 interface{}) (drpc.Message, error) {
 				return srv.(DRPCRuntimeServer).
@@ -194,7 +218,7 @@ func (DRPCRuntimeDescription) Method(n int) (string, drpc.Encoding, drpc.Receive
 						in1.(*LinkRequest),
 					)
 			}, DRPCRuntimeServer.PrepareLink, true
-	case 3:
+	case 4:
 		return "/tethux.runtime.Runtime/DeleteTopology", drpcEncoding_File_runtime_proto{},
 			func(srv interface{}, ctx context.Context, in1, in2 interface{}) (drpc.Message, error) {
 				return srv.(DRPCRuntimeServer).
@@ -203,7 +227,7 @@ func (DRPCRuntimeDescription) Method(n int) (string, drpc.Encoding, drpc.Receive
 						in1.(*DeleteRequest),
 					)
 			}, DRPCRuntimeServer.DeleteTopology, true
-	case 4:
+	case 5:
 		return "/tethux.runtime.Runtime/Console", drpcEncoding_File_runtime_proto{},
 			func(srv interface{}, ctx context.Context, in1, in2 interface{}) (drpc.Message, error) {
 				return nil, srv.(DRPCRuntimeServer).
@@ -246,6 +270,22 @@ type drpcRuntime_ApplyTopologyStream struct {
 }
 
 func (x *drpcRuntime_ApplyTopologyStream) SendAndClose(m *ApplyResponse) error {
+	if err := x.MsgSend(m, drpcEncoding_File_runtime_proto{}); err != nil {
+		return err
+	}
+	return x.CloseSend()
+}
+
+type DRPCRuntime_TopologiesStream interface {
+	drpc.Stream
+	SendAndClose(*TopologiesResponse) error
+}
+
+type drpcRuntime_TopologiesStream struct {
+	drpc.Stream
+}
+
+func (x *drpcRuntime_TopologiesStream) SendAndClose(m *TopologiesResponse) error {
 	if err := x.MsgSend(m, drpcEncoding_File_runtime_proto{}); err != nil {
 		return err
 	}

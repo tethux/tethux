@@ -9,14 +9,16 @@ service Runtime {
 
   rpc ApplyTopology(ApplyRequest) returns (ApplyResponse);
 
+  rpc Topologies(TopologiesRequest) returns (TopologiesResponse);
+
   rpc PrepareLink(LinkRequest) returns (LinkResponse);
 
   rpc DeleteTopology(DeleteRequest) returns (DeleteResponse);
 
+  // Receive one command, then stream output until the command completes.
   rpc Console(stream ConsoleData) returns (stream ConsoleData);
 }
 
-// Placeholder payloads for the runtime API scaffold.
 message StatusRequest {}
 message StatusResponse {
   string id = 1;
@@ -27,10 +29,30 @@ message Endpoint {
   string network = 1;
   string address = 2;
 }
-message ApplyRequest {}
-message ApplyResponse {}
+message ApplyRequest {
+  bytes definition = 1;
+}
+message ApplyResponse {
+  string id = 1;
+  repeated string nodes = 2;
+}
+message TopologiesRequest {}
+message TopologiesResponse {
+  repeated TopologySummary topologies = 1;
+}
+message TopologySummary {
+  string id = 1;
+  repeated string nodes = 2;
+  bool cleanup_pending = 3;
+}
 message LinkRequest {}
 message LinkResponse {}
 message DeleteRequest {}
 message DeleteResponse {}
-message ConsoleData {}
+message ConsoleData {
+  string topology = 1;
+  string node = 2;
+  string command = 3;
+  bytes output = 4;
+  bool exit = 5;
+}

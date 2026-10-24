@@ -18,7 +18,7 @@ const requiredArchitectureRules = "package-boundaries,no-discarded-cleanup-error
 
 func repositoryTaskCommand(ctx context.Context, args []string) error {
 	if len(args) != 1 {
-		return usageError("task requires one of format, check-format, lint, lint-architecture, test, build, or check")
+		return usageError("task requires one of format, check-format, lint, lint-architecture, test, test-runtime, build, or check")
 	}
 	root, err := ciframework.RepositoryRoot()
 	if err != nil {
@@ -53,6 +53,12 @@ func repositoryWorkflow(root, name string) (ciframework.Workflow, error) {
 		steps, _ = builder.architecture(nil)
 	case "test":
 		steps, _ = builder.test(nil)
+	case "test-runtime":
+		var tail []string
+		var group []ciframework.Step
+		steps, tail = builder.build(nil)
+		group, _ = builder.runtimeTests(tail)
+		steps = append(steps, group...)
 	case "build":
 		steps, _ = builder.build(nil)
 	case "check":
@@ -64,7 +70,9 @@ func repositoryWorkflow(root, name string) (ciframework.Workflow, error) {
 		steps = append(steps, group...)
 		group, tail = builder.lint(tail)
 		steps = append(steps, group...)
-		group, _ = builder.test(tail)
+		group, tail = builder.test(tail)
+		steps = append(steps, group...)
+		group, _ = builder.runtimeTests(tail)
 		steps = append(steps, group...)
 	default:
 		return ciframework.Workflow{}, usageError(fmt.Sprintf("unknown repository task %q", name))
@@ -103,8 +111,9 @@ func (builder *repositoryWorkflowBuilder) checkFormat(after []string) (steps []c
 		goimports,
 		gofumpt,
 		builder.step("go-mod-check", builder.root, "go", []string{"mod", "tidy", "-diff"}, []string{"gofumpt-check"}),
+		builder.step("proto-format", builder.root, "buf", []string{"format", "runtime/proto", "--diff", "--exit-code"}, []string{"go-mod-check"}),
 	}
-	return steps, []string{"go-mod-check"}
+	return steps, []string{"proto-format"}
 }
 
 func (builder *repositoryWorkflowBuilder) lint(after []string) (steps []ciframework.Step, tail []string) {
@@ -112,8 +121,9 @@ func (builder *repositoryWorkflowBuilder) lint(after []string) (steps []ciframew
 		builder.step("repolint", builder.root, "go", []string{"tool", "repolint", "."}, after),
 		builder.step("repolint-architecture", builder.root, "go", architectureArgs(), []string{"repolint"}),
 		builder.step("go-lint", builder.root, "golangci-lint", []string{"run", "-c", ".golangci.yml"}, []string{"repolint-architecture"}),
+		builder.step("proto-lint", builder.root, "buf", []string{"lint", "runtime/proto"}, []string{"go-lint"}),
 	}
-	return steps, []string{"go-lint"}
+	return steps, []string{"proto-lint"}
 }
 
 func architectureArgs() []string {
@@ -137,7 +147,8 @@ func (builder *repositoryWorkflowBuilder) build(after []string) (steps []ciframe
 		builder.step("build-tethux", builder.root, "go", []string{"build", "-tags", "debug", "-o", filepath.Join(builder.bin, "tethux"), "./cmd/tethux"}, []string{"bin-directory"}),
 		builder.step("build-bridge", builder.root, "go", []string{"build", "-tags", "debug", "-o", filepath.Join(builder.bin, "tethux-bridge"), "./cmd/bridge/main"}, []string{"build-tethux"}),
 		builder.step("build-virt", builder.root, "go", []string{"build", "-tags", "debug", "-o", filepath.Join(builder.bin, "tethux-virt"), "./cmd/virt/main"}, []string{"build-bridge"}),
-		builder.step("build-ci", builder.root, "go", []string{"build", "-o", filepath.Join(builder.bin, "tethux-ci"), "./tools/ci"}, []string{"build-virt"}),
+		builder.step("build-runtime", builder.root, "go", []string{"build", "-tags", "debug", "-o", filepath.Join(builder.bin, "tethux-runtime"), "./cmd/runtime/main"}, []string{"build-virt"}),
+		builder.step("build-ci", builder.root, "go", []string{"build", "-o", filepath.Join(builder.bin, "tethux-ci"), "./tools/ci"}, []string{"build-runtime"}),
 		builder.step("link-bridge", builder.bin, "ln", []string{"-sf", "tethux", "bridge"}, []string{"build-ci"}),
 		builder.step("link-virt", builder.bin, "ln", []string{"-sf", "tethux", "virt"}, []string{"link-bridge"}),
 	}
@@ -178,4 +189,10 @@ func repositoryFiles(root, extension string) ([]string, error) {
 	})
 	sort.Strings(paths)
 	return paths, err
+}
+
+func (builder *repositoryWorkflowBuilder) runtimeTests(after []string) (steps []ciframework.Step, tail []string) {
+	step := builder.step("runtime-integration", builder.root, "go", []string{"test", "-race", "-count=1", "./runtime", "./virt/emulator/shitnet"}, after)
+	topologyStep := builder.step("runtime-topology", builder.root, "go", []string{"run", "./tools/runtime/testing/topology-smoke", "--tethux", filepath.Join(builder.bin, "tethux")}, []string{"runtime-integration"})
+	return []ciframework.Step{step, topologyStep}, []string{"runtime-topology"}
 }

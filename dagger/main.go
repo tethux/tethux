@@ -3,7 +3,6 @@ package main
 
 import (
 	"context"
-	"strings"
 
 	"dagger/tethux/internal/dagger"
 )
@@ -28,15 +27,7 @@ func (m *Tethux) Test(ctx context.Context, source *dagger.Directory) (string, er
 
 // Normal runs the complete unprivileged repository gate.
 func (m *Tethux) Normal(ctx context.Context, source *dagger.Directory) (string, error) {
-	outputs := make([]string, 0, 4)
-	for _, task := range []string{"check-format", "build", "lint", "test"} {
-		output, err := m.repositoryTask(source, task).Stdout(ctx)
-		if err != nil {
-			return "", err
-		}
-		outputs = append(outputs, output)
-	}
-	return strings.Join(outputs, "\n"), nil
+	return m.repositoryTask(source, "check").Stdout(ctx)
 }
 
 // Laptop100 runs the Docker workflow on the physical laptop.
@@ -90,7 +81,7 @@ func (m *Tethux) repositoryTask(source *dagger.Directory, task string) *dagger.C
 func (m *Tethux) base(source *dagger.Directory) *dagger.Container {
 	return dag.Container().
 		From("nixos/nix:2.32.4").
-		WithMountedDirectory("/src", source).
+		WithMountedDirectory("/src", source.WithoutDirectory(".git").WithoutDirectory(".jj").WithoutDirectory("data")).
 		WithEnvVariable("TETHUX_REPOSITORY_ROOT", "/src").
 		WithMountedCache("/root/.cache/go-build", dag.CacheVolume("tethux-go-build")).
 		WithMountedCache("/root/go/pkg/mod", dag.CacheVolume("tethux-go-mod")).
@@ -108,6 +99,6 @@ func (m *Tethux) remote(
 }
 
 func nixDevelop(command ...string) []string {
-	args := []string{"nix", "develop", ".#ci", "--extra-experimental-features", "nix-command flakes", "-c"}
+	args := []string{"nix", "develop", "path:.#ci", "--extra-experimental-features", "nix-command flakes", "-c"}
 	return append(args, command...)
 }

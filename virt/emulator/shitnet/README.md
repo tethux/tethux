@@ -10,18 +10,25 @@ starts packet processing; `Stop` closes the socket and joins its worker.
 native stack. State, list, reload, and categorized errors follow the common
 provider contract. Pause and resume are explicitly unsupported.
 
-The provider owns stack allocation, Ethernet transport, and lifecycle only.
-It does not implement REPL commands or a console transport. Packet handling
-serializes native calls within each endpoint; adapter calls must be externally
-serialized.
+The provider owns stack allocation, Ethernet transport, and lifecycle.
+`Console` borrows Shitnet command access from a running endpoint. The existing
+packet owner services commands, timers, and native events, with one event/TX
+drain. Stopping the endpoint closes command access; restarting creates a new
+controller while retaining the stack and ARP table. Adapter calls must be
+externally serialized.
 
-The binding needs the installed native `shitnet` pkg-config package. The Nix
-development and CI shells build a pinned published source revision and supply
-it automatically. A local upstream installation can instead be selected with
-`PKG_CONFIG_PATH=/path/to/prefix/lib/pkgconfig`.
+On Linux amd64, the published Go module bundles its native archive and headers.
+Build with cgo enabled and a C compiler and C++ runtime development files;
+no separate Shitnet installation is required. Other platforms use the installed
+native `shitnet` pkg-config package. The `shitnet_local` build tag selects that
+installed package explicitly for native development.
 
 Run the [two-endpoint topology](../../../topology/examples/shitnet-pair.toml):
 
 ```bash
 nix develop -c go run ./cmd/tethux topology run topology/examples/shitnet-pair.toml
 ```
+
+The [runtime CLI](../../../cmd/runtime/README.md) can also apply this topology
+over authenticated DRPC and keep it running after the client exits. Its
+`runtime exec` command streams networking commands against the live endpoint.

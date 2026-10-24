@@ -646,18 +646,48 @@ func remoteLaptopArgs(remoteDir, runtimeName, device string) []string {
 	return args
 }
 
-func runCrossLaptop(ctx context.Context, root, hostA, hostB, archiveRoot, device string, archive, dryRun bool) error {
+func runCrossLaptop(ctx context.Context, root, hostA, hostB, archiveRoot, device string, archive, dryRun bool) (resultErr error) {
+	runID, runErr := resolveRunID("")
+	if runErr != nil {
+		return runErr
+	}
+	remoteParent := "/tmp/tethux-cross-" + runID
+	remoteDir := filepath.Join(remoteParent, "sme")
+	binary := filepath.Join(remoteParent, "tethux")
+	staged := make([]ciframework.Remote, 0, 2)
+	defer func() {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+		defer cleanupCancel()
+		for _, remote := range staged {
+			resultErr = errors.Join(resultErr, remote.Run(cleanupCtx, os.Stdout, os.Stderr, "rm", "-rf", remoteParent))
+		}
+	}()
+	if !dryRun {
+		for _, host := range []string{hostA, hostB} {
+			remote := ciframework.Remote{Target: host}
+			if mkdirErr := remote.Run(ctx, os.Stdout, os.Stderr, "mkdir", "-p", remoteDir); mkdirErr != nil {
+				return mkdirErr
+			}
+			staged = append(staged, remote)
+			if stageErr := streamRepository(ctx, remote, root, remoteDir); stageErr != nil {
+				return stageErr
+			}
+			if buildErr := remote.Run(ctx, os.Stdout, os.Stderr, "env", "-C", remoteDir, "nix", "develop", ".#integration", "--extra-experimental-features", "nix-command", "--extra-experimental-features", "flakes", "-c", "go", "build", "-o", binary, "./cmd/tethux"); buildErr != nil {
+				return buildErr
+			}
+		}
+	}
 	workflow := ciframework.Workflow{Name: "cross-laptop", Steps: []ciframework.Step{{
 		Name: "cross-link", Command: "go", Dir: root, Privilege: ciframework.PrivilegeUser,
-		Args:          []string{"run", "./cmd/tethux", "virt", "link", "test", "--host-a", hostA, "--host-b", hostB, "--provider-a", "docker", "--provider-b", "podman"},
+		Args:          []string{"run", "./cmd/tethux", "virt", "link", "test", "--host-a", hostA, "--host-b", hostB, "--provider-a", "docker", "--provider-b", "podman", "--remote-binary", binary},
 		CaptureStdout: filepath.Join(root, "results", "current", "artifacts", "cross-link.jsonl"),
-		Timeout:       45 * time.Minute,
+		Timeout:       5 * time.Minute,
 	}}}
 	return executeWorkflow(ctx, workflow, executeOptions{Root: root, Device: device, Archive: archive, ArchiveRoot: archiveRoot, DryRun: dryRun})
 }
 
 func streamRepository(ctx context.Context, remote ciframework.Remote, root, destination string) error {
-	tarCmd := exec.CommandContext(ctx, "tar", "--exclude=.git", "--exclude=.jj", "--exclude=bin", "--exclude=build", "--exclude=results", "--exclude=ingestion/archive", "-czf", "-", ".")
+	tarCmd := exec.CommandContext(ctx, "tar", "--exclude=.git", "--exclude=.jj", "--exclude=./data", "--exclude=./.local", "--exclude=./tethux", "--exclude=bin", "--exclude=build", "--exclude=results", "--exclude=ingestion/archive", "-czf", "-", ".")
 	tarCmd.Dir = root
 	tarCmd.Stderr = os.Stderr
 	pipe, err := tarCmd.StdoutPipe()
@@ -920,7 +950,7 @@ func printUsage(output io.Writer) {
 	_, _ = fmt.Fprintln(output, `usage: tethux-ci GROUP COMMAND [flags]
 
 groups:
-	  task      format, check-format, lint, lint-architecture, test, build, check
+	  task      format, check-format, lint, lint-architecture, test, test-runtime, build, check
 	  laptop    run the useful laptop integration suite
 	  bridge    list, test, udp-loss, topology, all
 	run       normal, laptop, local, remote-laptop, remote-dynamips, remote-mixed, cross-laptop,

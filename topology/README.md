@@ -6,6 +6,11 @@ views without choosing a provider or host. `topology/toml` decodes that model,
 container, domain, Dynamips, and Shitnet workloads with Ethernet links on one
 Linux host, using container providers, native router NIOs, and UDP bridges.
 
+For a long-running authenticated runtime, use the
+[`runtime` CLI](../cmd/runtime/README.md) to apply and list TOML topologies.
+That path currently supports local Dynamips and Shitnet nodes. The direct
+runner below also supports containers, domains, and trusted Lua definitions.
+
 ## Run a TOML topology
 
 From the repository root:

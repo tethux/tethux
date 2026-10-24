@@ -3,13 +3,19 @@ package errs
 import "errors"
 
 var (
-	ErrConfig   = errors.New("invalid runtime configuration")
-	ErrAddress  = errors.New("invalid runtime address")
-	ErrIdentity = errors.New("invalid runtime identity")
-	ErrPeer     = errors.New("peer authentication failed")
-	ErrListen   = errors.New("listen for runtime connections")
-	ErrServe    = errors.New("serve runtime")
-	ErrRPC      = errors.New("runtime RPC failed")
+	ErrNotFound    = errors.New("topology or node not found")
+	ErrConsole     = errors.New("node console operation failed")
+	ErrConfig      = errors.New("invalid runtime configuration")
+	ErrAddress     = errors.New("invalid runtime address")
+	ErrIdentity    = errors.New("invalid runtime identity")
+	ErrPeer        = errors.New("peer authentication failed")
+	ErrListen      = errors.New("listen for runtime connections")
+	ErrServe       = errors.New("serve runtime")
+	ErrRPC         = errors.New("runtime RPC failed")
+	ErrTopology    = errors.New("topology operation failed")
+	ErrConflict    = errors.New("topology already exists")
+	ErrClosed      = errors.New("runtime manager is closed")
+	ErrUnsupported = errors.New("unsupported runtime workload")
 )
 
 type OpError struct {

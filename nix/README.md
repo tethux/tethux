@@ -40,6 +40,7 @@ The everyday foundation is:
 
 ```console
 mise run check
+mise run test:runtime
 ```
 
 Privileged suites are explicit:
@@ -78,11 +79,13 @@ command targeting `ci@10.0.0.78`.
 
 The development shells export explicit libpcap, libelf, and libnsl linker paths
 through `CGO_LDFLAGS` and `LD_LIBRARY_PATH`. They supply the checksum-pinned
-Dynamips v0.2.28 Linux amd64 native release and build Shitnet from its pinned
-source, exposing both through pkg-config. Dynamips source builds can depend on
-compiler register allocation at its legacy JIT assembly boundary; the package
-uses the verified release artifact. The CI runner preserves the native build
-environment when rebuilding the multicall binary for privileged provider tests.
+Dynamips v0.2.28 Linux amd64 native release and build Shitnet from the same
+revision consumed by Go, exposing both through pkg-config. Linux amd64 Go
+consumers use Shitnet's bundled archive by default. Dynamips source builds can
+depend on compiler register allocation at its legacy JIT assembly boundary;
+the package uses the verified release artifact. The CI runner preserves the
+native build environment when rebuilding the multicall binary for privileged
+provider tests.
 
 ## Test archives
 

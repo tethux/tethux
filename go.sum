@@ -36,6 +36,8 @@ github.com/containerd/ttrpc v1.2.8/go.mod h1:wyZW2K79t4Hfcxl+GUvkZqRBzJlqFFvgEee
 github.com/containerd/typeurl/v2 v2.2.3 h1:yNA/94zxWdvYACdYO8zofhrTVuQY73fFU1y++dYSw40=
 github.com/containerd/typeurl/v2 v2.2.3/go.mod h1:95ljDnPfD3bAbDJRugOiShd/DlAAsxGtUBhJxIn7SCk=
 github.com/cpuguy83/go-md2man/v2 v2.0.6/go.mod h1:oOW0eioCTA6cOiMLiUPZOpcVxMig6NIQQ7OS05n1F4g=
+github.com/creack/pty v1.1.24 h1:bJrF4RRfyJnbTJqzRLHzcGaZK1NeM5kTC9jGgovnR1s=
+github.com/creack/pty v1.1.24/go.mod h1:08sCNb52WyoAwi2QDyzUCTgcvVFhUzewun7wtTfvcwE=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc h1:U9qPSI2PIWSS1VwoXQT9A3Wy9MM3WgvqSxFWenqJduM=
@@ -159,8 +161,8 @@ github.com/tethux/dynamips-downgrade v0.2.28 h1:JeI3tJuxgQ/HDVG2mQ1cNwwnVthSrruw
 github.com/tethux/dynamips-downgrade v0.2.28/go.mod h1:ODAL+llu0h0/ZJb550t63SC2fA4vvc0t4U+OU2NlwvY=
 github.com/tethux/repolint v0.3.0 h1:cTbsxpX1JOlr8JUMaIrbUNlVoCPjzChnD89LQlhKBmw=
 github.com/tethux/repolint v0.3.0/go.mod h1:qi5FydQ7tZsWSvripXnBft+5PYmpn/108skBzcnwfLU=
-github.com/tethux/shitnet v0.0.3 h1:at1fYRfgFtAarTB6SbIz8Jjbd1HLRhDWOBEd54X5bTc=
-github.com/tethux/shitnet v0.0.3/go.mod h1:vL3KkNQ/hHEIC1Kl4NV3CyR7QDzF41X+wNRLymuqxWs=
+github.com/tethux/shitnet v0.0.4-0.20261024192305-394f7db78a86 h1:orA36Oeoox5n9+VSO9PEDL+iQ6V45vjFRH7GTzbxF/I=
+github.com/tethux/shitnet v0.0.4-0.20261024192305-394f7db78a86/go.mod h1:vL3KkNQ/hHEIC1Kl4NV3CyR7QDzF41X+wNRLymuqxWs=
 github.com/vishvananda/netlink v1.3.1 h1:3AEMt62VKqz90r0tmNhog0r/PpWKmrEShJU0wJW6bV0=
 github.com/vishvananda/netlink v1.3.1/go.mod h1:ARtKouGSTGchR8aMwmkzC0qiNPrrWO5JS/XMVl45+b4=
 github.com/vishvananda/netns v0.0.5 h1:DfiHV+j8bA32MFM7bfEunvT8IAqQ/NzSJHtcmW5zdEY=

@@ -76,6 +76,12 @@ func TestAuthenticatedStatus(t *testing.T) {
 				if !slices.Equal(status.ConfiguredPeers, test.configuredPeers) {
 					t.Fatalf("configured peers: %v", status.ConfiguredPeers)
 				}
+				listCtx, listCancel := context.WithTimeout(t.Context(), 5*time.Second)
+				inventory, listErr := runtimepkg.PeerTopologies(listCtx, test.config, test.peer)
+				listCancel()
+				if listErr != nil || len(inventory.GetTopologies()) != 0 {
+					t.Fatalf("empty remote inventory: %v, %v", inventory, listErr)
+				}
 			}
 
 			t.Run("wrong-server-identity", func(t *testing.T) {

@@ -1,11 +1,11 @@
 { pkgs }:
 pkgs.stdenv.mkDerivation {
   pname = "shitnet";
-  version = "0.1.0";
+  version = "0.0.4-0.20261024192305-394f7db78a86";
   src = pkgs.fetchurl {
-    name = "shitnet-f5fdf6cd.tar.gz";
-    url = "https://codeload.github.com/tethux/shitnet/tar.gz/f5fdf6cdbea52e6af9f5e596042c8e7cf91436e2";
-    hash = "sha256-dZMBa1yUqolKcdkzXHv4wgPvrOUC5sMz4wzPsK+wi+M=";
+    name = "shitnet-394f7db7.tar.gz";
+    url = "https://codeload.github.com/tethux/shitnet/tar.gz/394f7db78a867975e06f7440b3c5af30ba643101";
+    hash = "sha256-jCjoasKRG5V7xc6697tfjVhqTh5w8mbUCjrJJC+hwnc=";
   };
   nativeBuildInputs = [ pkgs.xmake pkgs.clang pkgs.clang-tools ];
   configurePhase = ''

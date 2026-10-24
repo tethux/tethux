@@ -99,19 +99,18 @@ func run(ctx context.Context, image, binary, example string, result *report) (re
 		return changeDirectoryErr
 	}
 	defer func() { resultErr = errors.Join(resultErr, os.Chdir(workingDirectory)) }()
-	phase("CLI topology")
-	cliArgs := []string{"topology", "run", example, "--dynamips-image", image, "--state-root", stateRoot, "--base-port", "27100", "--console-base-port", "28100"}
-	if cliErr := runCLI(ctx, binary, cliArgs, []int{28100, 28101}, true); cliErr != nil {
-		return cliErr
+	phase("runtime-owned topology")
+	if runtimeErr := runRuntimeTopology(ctx, binary, example, image); runtimeErr != nil {
+		return runtimeErr
 	}
-	result.Checks = append(result.Checks, "CLI topology, bidirectional IOS ping, graceful cleanup")
+	result.Checks = append(result.Checks, "runtime serve/apply/list, bidirectional IOS ping, graceful runtime cleanup")
 	phase("CLI router")
 	startup := filepath.Join(stateRoot, "startup.cfg")
 	if writeErr := os.WriteFile(startup, []byte("hostname CLIRouter\nno ip domain-lookup\nend\n"), 0o600); writeErr != nil {
 		return writeErr
 	}
 	virtArgs := []string{"virt", "dynamips", "run", "--image", image, "--name", "cli-router", "--state-root", stateRoot, "--startup-config", startup, "--console=false", "--console-port", "28102"}
-	if cliErr := runCLI(ctx, binary, virtArgs, []int{28102}, false); cliErr != nil {
+	if cliErr := runCLI(ctx, binary, virtArgs, []int{28102}); cliErr != nil {
 		return cliErr
 	}
 	result.Checks = append(result.Checks, "CLI router boot and cleanup")
@@ -215,7 +214,7 @@ func expectState(ctx context.Context, adapter *dynamips.Adapter, id string, want
 	return nil
 }
 
-func runCLI(ctx context.Context, binary string, args []string, ports []int, ping bool) (resultErr error) {
+func runCLI(ctx context.Context, binary string, args []string, ports []int) (resultErr error) {
 	childCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	process := exec.CommandContext(childCtx, binary, args...) // #nosec G204 -- Explicit built CLI path and structured integration arguments.
@@ -235,15 +234,9 @@ func runCLI(ctx context.Context, binary string, args []string, ports []int, ping
 		return readyErr
 	}
 	defer func() { resultErr = errors.Join(resultErr, ios.Close(connections)) }()
-	if ping {
-		if pingErr := pingPair(ctx, connections); pingErr != nil {
-			return pingErr
-		}
-	} else {
-		output, commandErr := ios.Command(ctx, connections[0], "show version")
-		if commandErr != nil || !strings.Contains(output, "Cisco IOS Software") {
-			return errors.Join(commandErr, errs.New("verify CLI IOS boot", errs.ErrLifecycle, output))
-		}
+	output, commandErr := ios.Command(ctx, connections[0], "show version")
+	if commandErr != nil || !strings.Contains(output, "Cisco IOS Software") {
+		return errors.Join(commandErr, errs.New("verify CLI IOS boot", errs.ErrLifecycle, output))
 	}
 	if signalErr := process.Process.Signal(os.Interrupt); signalErr != nil {
 		return signalErr

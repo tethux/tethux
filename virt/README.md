@@ -37,3 +37,9 @@ API reference: [virt](https://pkg.go.dev/github.com/tethux/tethux/virt) ·
 The libvirt Go binding uses cgo. Building applications that import the provider
 requires libvirt headers and `pkg-config`; running it also requires access to a
 libvirt daemon. The provider does not start or configure that daemon.
+
+Container exec operations preserve stdout/stderr and return a categorized
+`container/errs.ErrExecFailed` with `ExecExitError` for nonzero process exits.
+Docker and Podman inspect the exec result after its output stream closes;
+containerd reports the same typed status. The provider lifecycle suite verifies
+this with a real command that writes both streams and exits with status 7.

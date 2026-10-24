@@ -2,6 +2,7 @@ package errs
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 )
 
@@ -81,3 +82,8 @@ func Wrap(provider string, kind error, target string, cause error) error {
 func New(provider string, kind error, target string) error {
 	return Wrap(provider, kind, target, nil)
 }
+
+// ExecExitError preserves an unsuccessful process exit status.
+type ExecExitError struct{ Code int64 }
+
+func (e *ExecExitError) Error() string { return "exit status " + strconv.FormatInt(e.Code, 10) }

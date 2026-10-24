@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/containerd/errdefs"
 	mobycontainer "github.com/moby/moby/api/types/container"
@@ -255,7 +256,25 @@ func (c *Client) Exec(ctx context.Context, id string, cmd []string, execOpts *mo
 	stdout = stdoutBuf.Bytes()
 	stderr = stderrBuf.Bytes()
 
-	return stdout, stderr, nil
+	for {
+		inspected, inspectErr := c.cli.ExecInspect(ctx, exec.ID, mobyclient.ExecInspectOptions{})
+		if inspectErr != nil {
+			return stdout, stderr, errs.Wrap(c.name, errs.ErrExecFailed, id, inspectErr)
+		}
+		if !inspected.Running {
+			if inspected.ExitCode != 0 {
+				return stdout, stderr, errs.Wrap(c.name, errs.ErrExecFailed, id, &errs.ExecExitError{Code: int64(inspected.ExitCode)})
+			}
+			return stdout, stderr, nil
+		}
+		timer := time.NewTimer(10 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return stdout, stderr, errs.Wrap(c.name, errs.ErrExecFailed, id, ctx.Err())
+		case <-timer.C:
+		}
+	}
 }
 
 func (c *Client) Logs(ctx context.Context, id string, opts *mobyclient.ContainerLogsOptions) (io.ReadCloser, error) {

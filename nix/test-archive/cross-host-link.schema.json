@@ -69,6 +69,13 @@
     "duration_ms": {
       "type": "integer",
       "minimum": 0
+    },
+    "output": {
+      "type": "string",
+      "description": "Verified ping output."
+    },
+    "error": {
+      "type": "string"
     }
   }
 }

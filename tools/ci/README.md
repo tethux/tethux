@@ -17,6 +17,7 @@ go run ./tools/ci task format
 go run ./tools/ci task lint
 go run ./tools/ci task lint-architecture
 go run ./tools/ci task test
+go run ./tools/ci task test-runtime
 go run ./tools/ci task build
 go run ./tools/ci task check
 ```
@@ -31,6 +32,34 @@ all six configured policy rules to remain enabled and nonempty in scope;
 unknown required rules also fail. `mise run lint:architecture` selects only
 that step. Local checks, GitHub Actions, and Dagger share these declarations,
 so normal CI needs no sibling repolint checkout.
+
+The complete gate also checks protobuf formatting and lint, builds the standalone
+runtime binary, and runs the runtime/Shitnet integration tests under the race
+detector. `mise run test:runtime` selects that focused build-and-test path.
+The race tests cover native ownership and authentication. The topology driver
+then runs the actual CLI end to end: CA initialization and CSR signing, two
+independent `runtime serve` processes with separate state, mutual authenticated
+status, apply/listing, bidirectional ping through `runtime exec`, console
+reattachment, command cancellation, and SIGINT socket/UDP cleanup. Test-owned
+runtime logs are included on process failure. No VPN, root privileges,
+containers, or IOS image are needed. The nodes currently share runtime A;
+runtime B is its authenticated control peer. Runtime-to-runtime Ethernet links
+are a separate next change.
+
+The console check uses a real PTY, including Backspace, history, streamed ping,
+Ctrl+C cancellation, ARP, Ctrl+D, and reattachment. See the
+[runtime integration driver](../runtime/README.md).
+
+The same `task check` declaration runs locally, in GitHub Actions, and through
+`dagger call normal --source=.`. The Nix CI shell supplies Buf as well as Go and
+native development dependencies. The shell clears inherited Go toolchain paths
+so a mise-managed compiler cannot override Nix's compiler. Dagger tests a source
+snapshot without VCS metadata or local `data/` credentials. To reproduce GitHub
+Actions locally:
+
+```nu
+nix develop .#ci -c mise run check
+```
 
 ## Dagger and SigNoz
 
@@ -91,6 +120,21 @@ Available workflow names are `normal`, `laptop`, `local`, `remote-laptop`,
 The Docker laptop runs the Lua chain and TOML pair on Docker, Podman, and
 containerd. The Podman laptop runs those graphs on Podman. Cross-laptop CI
 keeps the managed container link test until distributed topology execution exists.
+The cross-laptop workflow stages this checkout and builds the CLI in the Nix
+integration shell on both hosts. It never substitutes their installed `tethux` binaries. Both
+endpoints stay alive in a stdin-controlled probe session until both directions
+have received three ICMP replies; EOF then joins cleanup. The endpoint adds
+`NET_ADMIN` and `NET_RAW` for its interface and ICMP operations. Artifacts
+include the actual ping output, and nonzero exec status fails the probe.
+
+```nu
+nix develop .#ci -c go run ./tools/ci run cross-laptop --host-a ci@10.0.0.100 --host-b ci@10.0.0.78 --archive
+```
+
+Remote source staging excludes local credentials, caches, and build artifacts.
+Provider lifecycle tests also run a command that exits with status 7 and verify
+the typed exit error and preserved stdout/stderr for every provider.
+
 
 The laptop workflow also boots three Alpine domains through libvirt. Two
 isolated host bridges force endpoint traffic through the middle Alpine domain,
@@ -156,9 +200,13 @@ mise exec -- go run ./tools/ci run remote-dynamips --host ci@10.0.0.78 --archive
 
 The remote default image is
 `~/.local/share/tethux/images/cisco/c7200-a3jk9s-mz.124-25g.bin`. The suite
-boots the real CLI and native two-router example, checks bidirectional IOS
+starts a runtime through the real CLI and applies the two-router example,
+checks bidirectional IOS
 pings, suspend/resume/restart/stop, saved NVRAM, and signal cleanup. It is also
-included in the laptop workflow. Routers use temporary leased directories
+included in the laptop workflow. The runtime topology phase uses the same
+bootstrap/process helper as the rootless Shitnet check. Direct provider checks
+remain for pause/resume/restart/NVRAM operations not yet exposed by runtime RPC.
+Routers use temporary leased directories
 that are removed after the test.
 
 ## All-provider integration

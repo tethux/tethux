@@ -8,7 +8,7 @@ on:
 
 jobs:
   test:
-    name: Format, Lint, Test, and Build
+    name: Format, Lint, Build, and Runtime Integration
     runs-on: blacksmith-2vcpu-ubuntu-2404
     env:
       TETHUX_CI_RUNNER: "1"

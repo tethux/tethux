@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	runtimepkg "github.com/tethux/tethux/runtime"
+	"github.com/tethux/tethux/runtime/errs"
 )
 
 func newServeCmd() *cobra.Command {
@@ -28,6 +29,13 @@ func newServeCmd() *cobra.Command {
 				return serverErr
 			}
 			defer func() { resultErr = errors.Join(resultErr, server.Close()) }()
+			if mkdirErr := os.MkdirAll(config.StateDir, 0o700); mkdirErr != nil {
+				return errs.Wrap("create runtime state directory", errs.ErrConfig, config.StateDir, mkdirErr)
+			}
+			// Dynamips generates process-local files relative to the working directory.
+			if directoryErr := os.Chdir(config.StateDir); directoryErr != nil {
+				return errs.Wrap("enter runtime state directory", errs.ErrConfig, config.StateDir, directoryErr)
+			}
 			return server.Serve(ctx)
 		},
 	}

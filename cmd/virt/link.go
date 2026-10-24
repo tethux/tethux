@@ -1,7 +1,6 @@
 package virt
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,6 +15,7 @@ import (
 	"github.com/containerd/errdefs"
 	"github.com/moby/moby/client"
 	"github.com/spf13/cobra"
+	"github.com/tethux/tethux/internal/cleanup"
 
 	libbridge "github.com/tethux/tethux/bridge"
 	libvirt "github.com/tethux/tethux/virt"
@@ -34,6 +34,7 @@ type linkEvent struct {
 	FinishedAt time.Time `json:"finished_at"`
 	DurationMS int64     `json:"duration_ms"`
 	Error      string    `json:"error,omitempty"`
+	Output     string    `json:"output,omitempty"`
 }
 
 func linkCmd() *cobra.Command {
@@ -48,6 +49,7 @@ func linkCmd() *cobra.Command {
 func linkEndpointCmd() *cobra.Command {
 	var provider, socket, name, image, listen, remote, address, peer, hostIf, containerIf string
 	var mtu int
+	var session bool
 	c := &cobra.Command{
 		Use:   "endpoint",
 		Short: "run one provider-managed container and its host UDP bridge",
@@ -70,16 +72,16 @@ func linkEndpointCmd() *cobra.Command {
 				Image:       container.ParseImage(image),
 				Cmd:         []string{"sh", "-c", "trap 'exit 0' TERM; while :; do sleep 1; done"},
 				NetworkMode: "none",
+				CapAdd:      []string{"NET_ADMIN", "NET_RAW"},
 				Labels:      map[string]string{"io.tethux.test": "cross-host-link"},
 			})
 			if err != nil {
 				return err
 			}
 			defer func() {
-				cleanupErr := p.DeleteContainer(context.WithoutCancel(ctx), node.ID, &client.ContainerRemoveOptions{Force: true})
-				if resultErr == nil && cleanupErr != nil {
-					resultErr = cleanupErr
-				}
+				cleanupCtx, cleanupCancel := cleanup.NewContext(ctx)
+				defer cleanupCancel()
+				resultErr = errors.Join(resultErr, p.DeleteContainer(cleanupCtx, node.ID, &client.ContainerRemoveOptions{Force: true}))
 			}()
 			if startErr := p.Start(ctx, node.ID); startErr != nil {
 				return startErr
@@ -113,26 +115,26 @@ func linkEndpointCmd() *cobra.Command {
 			if err := json.NewEncoder(os.Stdout).Encode(event); err != nil {
 				return err
 			}
+			probe := func(target string) error {
+				output, probeErr := probeLink(ctx, p, node.ID, target)
+				event.Peer, event.Output = target, output
+				event.FinishedAt = time.Now().UTC()
+				event.DurationMS = event.FinishedAt.Sub(startedAt).Milliseconds()
+				event.Status = "passed"
+				if probeErr != nil {
+					event.Status = "failed"
+					event.Error = probeErr.Error()
+				}
+				return errors.Join(probeErr, json.NewEncoder(c.OutOrStdout()).Encode(event))
+			}
+			if session {
+				return serveLinkSession(ctx, c.InOrStdin(), probe)
+			}
 			if peer == "" {
 				<-ctx.Done()
 				return nil
 			}
-			for attempt := range 20 {
-				stdout, stderr, pingErr := p.Exec(ctx, node.ID, []string{"ping", "-c", "1", "-W", "1", peer}, nil, nil)
-				if pingErr == nil {
-					finishedAt = time.Now().UTC()
-					event.Status = "passed"
-					event.Peer = peer
-					event.FinishedAt = finishedAt
-					event.DurationMS = finishedAt.Sub(startedAt).Milliseconds()
-					return json.NewEncoder(os.Stdout).Encode(event)
-				}
-				if attempt == 19 {
-					return fmt.Errorf("ping %s failed (stdout %q stderr %q): %w", peer, stdout, stderr, pingErr)
-				}
-				time.Sleep(500 * time.Millisecond)
-			}
-			return nil
+			return probe(peer)
 		},
 	}
 	addProviderFlags(c, &provider, &socket)
@@ -145,6 +147,7 @@ func linkEndpointCmd() *cobra.Command {
 	c.Flags().StringVar(&hostIf, "host-if", "txcross0", "host-side veth interface")
 	c.Flags().StringVar(&containerIf, "container-if", "tx0", "container-side veth interface")
 	c.Flags().IntVar(&mtu, "mtu", 1500, "bridge MTU")
+	c.Flags().BoolVar(&session, "session", false, "Keep the endpoint alive while processing JSON probe requests on stdin")
 	_ = c.MarkFlagRequired("remote")
 	return c
 }
@@ -155,53 +158,9 @@ func linkTestCmd() *cobra.Command {
 		Use:   "test",
 		Short: "prove a container on host A can ping a container on host B",
 		RunE: func(c *cobra.Command, _ []string) error {
-			ctx, cancel := context.WithCancel(c.Context())
+			ctx, cancel := context.WithTimeout(c.Context(), 2*time.Minute)
 			defer cancel()
-			bArgs := remoteEndpointArgs(binary, providerB, "tethux-cross-b", image, "0.0.0.0:24000", hostAddress(hostA)+":24000", "10.88.0.2/24", "10.88.0.1", "txcrossb")
-			bCmd := sshCommand(ctx, hostB, bArgs)
-			stdout, pipeErr := bCmd.StdoutPipe()
-			if pipeErr != nil {
-				return pipeErr
-			}
-			bCmd.Stderr = os.Stderr
-			if cmdStartErr := bCmd.Start(); cmdStartErr != nil {
-				return cmdStartErr
-			}
-			ready := make(chan error, 1)
-			go func() {
-				scanner := bufio.NewScanner(stdout)
-				announced := false
-				for scanner.Scan() {
-					line := scanner.Text()
-					fmt.Println("[host-b]", line)
-					if !announced && strings.Contains(line, `"status":"ready"`) {
-						announced = true
-						ready <- nil
-					}
-				}
-				if !announced {
-					ready <- errors.Join(scanner.Err(), errors.New("host B endpoint exited before ready"))
-				}
-			}()
-			select {
-			case readyErr := <-ready:
-				if readyErr != nil {
-					return readyErr
-				}
-			case <-time.After(90 * time.Second):
-				return errors.New("timed out waiting for host B endpoint")
-			case <-c.Context().Done():
-				return c.Context().Err()
-			}
-
-			aArgs := remoteEndpointArgs(binary, providerA, "tethux-cross-a", image, "0.0.0.0:24000", hostAddress(hostB)+":24000", "10.88.0.1/24", "10.88.0.2", "txcrossa")
-			aCmd := sshCommand(c.Context(), hostA, aArgs)
-			aCmd.Stdout = os.Stdout
-			aCmd.Stderr = os.Stderr
-			runErr := aCmd.Run()
-			bWaitErr := bCmd.Wait()
-			cancel()
-			return errors.Join(runErr, bWaitErr)
+			return testLinkSessions(ctx, c.OutOrStdout(), c.ErrOrStderr(), hostA, hostB, providerA, providerB, binary, image)
 		},
 	}
 	c.Flags().StringVar(&hostA, "host-a", "ci@10.0.0.100", "SSH host for endpoint A")

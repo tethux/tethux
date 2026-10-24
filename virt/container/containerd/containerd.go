@@ -1476,17 +1476,7 @@ func (c *Containerd) Exec(
 	}
 
 	if code != 0 {
-		return stdout.Bytes(),
-			stderr.Bytes(),
-			errs.New(
-				"containerd",
-				errs.ErrExecFailed,
-				id+" exited with status "+
-					strconv.FormatUint(
-						uint64(code),
-						10,
-					),
-			)
+		return stdout.Bytes(), stderr.Bytes(), errs.Wrap("containerd", errs.ErrExecFailed, id, &errs.ExecExitError{Code: int64(code)})
 	}
 
 	return stdout.Bytes(),

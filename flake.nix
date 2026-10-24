@@ -99,7 +99,7 @@
           postPatch = ''
             rm -rf vendor
           '';
-          vendorHash = "sha256-CLNkvq4vg+zvkjVwJGDItyzx0zqO87N51x8zXyTqCYI=";
+          vendorHash = "sha256-YbXagPSUDnjIiQ//A0zRVpg8ZtSaueUhCpU+k7W5dec=";
           nativeBuildInputs = [ pkgs.pkg-config ];
           buildInputs = [ pkgs.libpcap pkgs.libvirt pkgs.libelf pkgs.libnsl shitnet dynamipsBindings ];
         };
@@ -119,12 +119,15 @@
         devShells =
           let
             cgoPcapEnv = {
+              # Keep an inherited mise toolchain from overriding the Nix Go compiler.
+              shellHook = "unset GOROOT GOTOOLDIR GOBIN";
               CGO_ENABLED = "1";
               CGO_CFLAGS = "-I${pkgs.libpcap}/include";
               CGO_LDFLAGS = "-L${pkgs.lib.getLib pkgs.libpcap}/lib -L${pkgs.lib.getLib pkgs.libelf}/lib -L${pkgs.lib.getLib pkgs.libnsl}/lib -lpcap";
               LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath [ pkgs.libpcap pkgs.libelf pkgs.libnsl ];
             };
             miseTaskTools = with pkgs; [
+              buf
               daggerCLI
               go
               gofumpt
