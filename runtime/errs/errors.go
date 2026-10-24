@@ -3,8 +3,13 @@ package errs
 import "errors"
 
 var (
-	ErrConfig  = errors.New("invalid runtime configuration")
-	ErrAddress = errors.New("invalid runtime address")
+	ErrConfig   = errors.New("invalid runtime configuration")
+	ErrAddress  = errors.New("invalid runtime address")
+	ErrIdentity = errors.New("invalid runtime identity")
+	ErrPeer     = errors.New("peer authentication failed")
+	ErrListen   = errors.New("listen for runtime connections")
+	ErrServe    = errors.New("serve runtime")
+	ErrRPC      = errors.New("runtime RPC failed")
 )
 
 type OpError struct {

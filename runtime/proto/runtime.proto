@@ -18,7 +18,15 @@ service Runtime {
 
 // Placeholder payloads for the runtime API scaffold.
 message StatusRequest {}
-message StatusResponse {}
+message StatusResponse {
+  string id = 1;
+  Endpoint listen = 2;
+  repeated string configured_peers = 3;
+}
+message Endpoint {
+  string network = 1;
+  string address = 2;
+}
 message ApplyRequest {}
 message ApplyResponse {}
 message LinkRequest {}

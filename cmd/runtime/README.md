@@ -8,7 +8,7 @@ mise run run:runtime
 mise exec -- go run -tags debug ./cmd/tethux runtime --help
 ```
 
-Serving and peer connections are not implemented yet.
+The runtime serves DRPC over mTLS on its configured Unix or TCP listener.
 
 Each instance has its own `config.toml` beside its identity files:
 
@@ -38,6 +38,32 @@ state directories, or open sockets. Copy `examples/distributed/runtime-a/config.
 and `examples/distributed/runtime-b/config.toml` to their respective instance
 directories under `data/` for local use.
 
+Start an instance and query it using another instance's identity:
+
+```sh
+mise exec -- go run ./cmd/tethux runtime serve --config ./data/runtime-a/config.toml
+```
+
+In another terminal:
+
+```sh
+mise exec -- go run ./cmd/tethux runtime status runtime-a --config ./data/runtime-b/config.toml
+```
+
+The status command prints JSON containing the authenticated peer's ID, bound
+listener, and configured peer IDs. The peer list describes configuration, not
+live connections or reachability. Start runtime B with
+its own config to query it in the reverse direction. Each server accepts only
+CA-verified identities listed in its `[peers]` table. The local certificate must
+match the configured ID and allow both client and server authentication.
+Clients verify the expected peer ID independently of its address. Status uses
+a five-second timeout, adjustable with `--timeout`.
+
+Ctrl+C stops the server and releases its Unix socket. Existing socket paths
+are never removed before binding, so a second process cannot replace an active
+listener. After an unclean exit, remove a stale socket only after confirming
+that its owning runtime has stopped.
+
 The offline authentication commands create a CA, generate runtime keys and
 CSRs, and issue runtime certificates:
 
@@ -57,8 +83,8 @@ Runtime IDs are lowercase DNS names such as `runtime-a`. The operator's `--id`
 selects the issued identity, independently of the CSR's requested names. Issued
 certificates permit client and server authentication and expire after 30 days
 or when the CA expires, whichever comes first. Runtime initialization currently
-creates only `identity.key` and `identity.csr`; configuration and listeners are
-not implemented yet.
+creates only `identity.key` and `identity.csr`; write its config and copy the
+issued certificate and public CA certificate into that directory before serving.
 
 The protobuf tooling follows the local gns3util setup, using pinned mise tools
 and local Buf plugins:
