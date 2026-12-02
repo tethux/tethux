@@ -6,8 +6,8 @@ github.com/Microsoft/go-winio v0.6.3-0.20251027160822-ad3df93bed29 h1:0kQAzHq8vL
 github.com/Microsoft/go-winio v0.6.3-0.20251027160822-ad3df93bed29/go.mod h1:ZWa7ssZJT30CCDGJ7fk/2SBTq9BIQrrVjrcss0UW2s0=
 github.com/Microsoft/hcsshim v0.15.0-rc.1 h1:FbbwtQmiD+BVHynGkx5S65JkLyhkEiiTP8nrpmg2SZw=
 github.com/Microsoft/hcsshim v0.15.0-rc.1/go.mod h1:HWvvUPIy9HF6LotILj1G4VyS065rcLQ6tqj6tMUdOfI=
-github.com/VeyasEvilBot/dynamips-downgrade v0.2.29-0.20261202184531-79a97c2fcf79 h1:BF9B70hRP4noJNWHGfB1ftYLHK/zZoudXl8Y+ca83r8=
-github.com/VeyasEvilBot/dynamips-downgrade v0.2.29-0.20261202184531-79a97c2fcf79/go.mod h1:ODAL+llu0h0/ZJb550t63SC2fA4vvc0t4U+OU2NlwvY=
+github.com/VeyasEvilBot/dynamips-downgrade v0.2.29-0.20261202223358-1d08f25bc673 h1:/90LZvSWn3K7H0N+XDcWDKFx99MCFU3efQAyoPP7bQ0=
+github.com/VeyasEvilBot/dynamips-downgrade v0.2.29-0.20261202223358-1d08f25bc673/go.mod h1:ODAL+llu0h0/ZJb550t63SC2fA4vvc0t4U+OU2NlwvY=
 github.com/census-instrumentation/opencensus-proto v0.2.1/go.mod h1:f6KPmirojxKA12rnyqOA5BBL4O983OfeGPqjHWSTneU=
 github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=
 github.com/cespare/xxhash/v2 v2.3.0/go.mod h1:VGX0DQ3Q6kWi7AoAeZDth3/j3BFtOZR5XLFGgcrjCOs=

@@ -9,7 +9,10 @@ Supported families are `c1700`, `c2600`, `c2691`, `c3600`, `c3725`, `c3745`, and
 `c7200`. `Config` selects a local IOS image, RAM, platform, chassis, MAC, cards,
 UDP-linked card ports, and a Telnet console port, and maps them onto one
 native configuration. Hardware the native core does not model yet fails with
-`errs.ErrUnsupported` instead of being ignored.
+`errs.ErrUnsupported` instead of being ignored. Today the core runs the C7200
+(C7200-IO-FE in slot 0, PA-FE-TX in slots 1–6, a UDP link on port 0 of each)
+and the C3620, C3640 and C3660 without network modules; the two-router
+`topology/examples/dynamips-pair.toml` pings over its UDP link.
 
 Construct a `Manager` from a storage manager. `Manager.Create` prepares an
 exclusive writable directory and creates a stopped router. Start it through
