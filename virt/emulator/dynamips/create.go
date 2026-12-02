@@ -7,21 +7,28 @@ import (
 	"path/filepath"
 
 	native "github.com/tethux/dynamips-downgrade"
+	nativeerrs "github.com/tethux/dynamips-downgrade/errs"
 
 	"github.com/tethux/tethux/virt"
 	"github.com/tethux/tethux/virt/emulator"
 	"github.com/tethux/tethux/virt/emulator/dynamips/errs"
 )
 
-// CreateRouter configures a stopped router and its UDP attachments.
-// Unsupported platform overrides are rejected before native allocation.
-// Failed rollback resources remain in Routers for explicit cleanup.
+var platforms = map[string]native.Platform{
+	"c7200": native.C7200, "c3600": native.C3600, "c2691": native.C2691,
+	"c3725": native.C3725, "c3745": native.C3745, "c2600": native.C2600,
+	"c1700": native.C1700,
+}
+
+// CreateRouter configures a stopped router with its cards, UDP links,
+// console and state files. Hardware the native core does not model is
+// rejected with errs.ErrUnsupported.
 func (a *Adapter) CreateRouter(ctx context.Context, cfg *RuntimeConfig) (*emulator.Node, error) {
 	contextErr := ctx.Err()
 	if contextErr != nil {
 		return nil, errs.Wrap("create router", errs.ErrCreate, "", contextErr)
 	}
-	if a == nil || a.Runtime == nil {
+	if a == nil {
 		return nil, errs.New("create router", errs.ErrRuntime, "")
 	}
 	configErr := validateConfig(cfg)
@@ -45,119 +52,83 @@ func (a *Adapter) CreateRouter(ctx context.Context, cfg *RuntimeConfig) (*emulat
 			return nil, errs.New("create router", errs.ErrDuplicate, cfg.Name)
 		}
 	}
-	vm, createErr := a.Runtime.CreateVM(native.VMConfig{
-		Name: cfg.Name, InstanceID: cfg.InstanceID, Platform: cfg.Platform.Name,
-		StateDirectory: stateDirectory,
-	})
+	config, mapErr := nativeConfig(cfg, stateDirectory)
+	if mapErr != nil {
+		return nil, mapErr
+	}
+	machine, createErr := native.New(config)
 	if createErr != nil {
-		return nil, errs.Wrap("create router", errs.ErrCreate, cfg.ID, createErr)
+		kind := errs.ErrCreate
+		if errors.Is(createErr, nativeerrs.ErrUnsupported) {
+			kind = errs.ErrUnsupported
+		}
+		return nil, errs.Wrap("create router", kind, cfg.ID, createErr)
+	}
+	if contextErr := ctx.Err(); contextErr != nil {
+		return nil, errors.Join(errs.Wrap("create router", errs.ErrCreate, cfg.ID, contextErr), machine.Close())
 	}
 	router := &Router{
 		Node: emulator.Node{Node: virt.Node{
 			ID: cfg.ID, Name: cfg.Name, State: virt.NodeStopped,
 			Console: virt.Console{Type: virt.ConsoleNone},
 		}},
-		InstanceID: cfg.InstanceID, VM: vm, NIOs: make(map[string]*native.NIO),
+		InstanceID: cfg.InstanceID, Machine: machine,
 		EnhancedConsole: cfg.EnhancedConsole,
 		StateDirectory:  stateDirectory,
 	}
+	if cfg.ConsolePort != 0 {
+		router.Node.Console = virt.Console{Type: virt.ConsoleTelnet, Host: "127.0.0.1", Port: cfg.ConsolePort}
+	}
 	if a.Routers == nil {
 		a.Routers = make(map[string]*Router)
-	}
-	configureErr := a.configureRouter(ctx, cfg, router)
-	if configureErr != nil {
-		cleanupErr := cleanupRouter(router)
-		if cleanupErr != nil {
-			a.Routers[cfg.ID] = router
-		}
-		return nil, errors.Join(errs.Wrap("create router", errs.ErrCreate, cfg.ID, configureErr), cleanupErr)
 	}
 	a.Routers[cfg.ID] = router
 	node := router.Node
 	return &node, nil
 }
 
-func (a *Adapter) configureRouter(ctx context.Context, cfg *RuntimeConfig, router *Router) error {
-	vm := router.VM
-	steps := make([]func() error, 0, 7)
+func nativeConfig(cfg *RuntimeConfig, stateDirectory string) (native.Config, error) {
+	if cfg.MemoryMB < 0 || uint64(cfg.MemoryMB) > math.MaxUint32 {
+		return native.Config{}, errs.New("configure RAM", errs.ErrConfig, cfg.ID)
+	}
+	config := native.Config{
+		Platform:       platforms[cfg.Platform.Name],
+		Chassis:        cfg.Platform.Chassis,
+		Image:          cfg.Image,
+		RAMMegabytes:   uint32(cfg.MemoryMB),
+		StateDirectory: stateDirectory,
+		ConsolePort:    cfg.ConsolePort,
+		StartupConfig:  cfg.StartupConfig,
+		PrivateConfig:  cfg.PrivateConfig,
+	}
 	if specific := cfg.Platform.C7200; specific != nil {
 		if specific.NPE != "" {
-			steps = append(steps, func() error { return vm.SetC7200NPE(specific.NPE) })
+			config.Chassis = specific.NPE
 		}
-		if specific.Midplane != "" {
-			steps = append(steps, func() error { return vm.SetC7200Midplane(specific.Midplane) })
-		}
+		config.Midplane = specific.Midplane
 	}
 	if cfg.Platform.MAC != nil {
-		steps = append(steps, func() error { return vm.SetC7200MACAddr(*cfg.Platform.MAC) })
-	}
-	steps = append(steps, func() error { return vm.SetIOS(cfg.Image) })
-	if memory := cfg.MemoryMB; memory != 0 {
-		if memory < 0 || uint64(memory) > math.MaxUint32 {
-			return errs.New("configure RAM", errs.ErrConfig, cfg.ID)
-		}
-		ram := uint32(memory)
-		steps = append(steps, func() error { return vm.SetRAM(ram) })
-	}
-	if cfg.ConsolePort != 0 {
-		steps = append(steps, func() error { return vm.SetConsoleTCPPort(cfg.ConsolePort) })
-		router.Node.Console = virt.Console{Type: virt.ConsoleTelnet, Host: "127.0.0.1", Port: cfg.ConsolePort}
-	}
-	if cfg.StartupConfig != nil || cfg.PrivateConfig != nil {
-		steps = append(steps, func() error { return vm.PushConfig(cfg.StartupConfig, cfg.PrivateConfig) })
-	}
-	for _, step := range steps {
-		if contextErr := ctx.Err(); contextErr != nil {
-			return contextErr
-		}
-		if stepErr := step(); stepErr != nil {
-			return stepErr
-		}
+		config.MACAddress = cfg.Platform.MAC[:]
 	}
 	for _, card := range cfg.Cards {
-		if contextErr := ctx.Err(); contextErr != nil {
-			return contextErr
-		}
-		if cardErr := vm.AddCard(card.Slot, card.Name); cardErr != nil {
-			return cardErr
-		}
+		config.Cards = append(config.Cards, native.Card{Slot: card.Slot, Model: card.Name})
 	}
 	for _, iface := range cfg.Interfaces {
-		if contextErr := ctx.Err(); contextErr != nil {
-			return contextErr
-		}
-		nio, createErr := a.Runtime.CreateUDP(native.UDPConfig{
-			Name: cfg.Name + "/" + iface.ID, LocalPort: iface.UDP.LocalPort,
+		config.Links = append(config.Links, native.UDPLink{
+			Slot: iface.Slot, Port: iface.Port, LocalPort: iface.UDP.LocalPort,
 			RemoteHost: iface.UDP.Remote.Addr().String(), RemotePort: iface.UDP.Remote.Port(),
 		})
-		if createErr != nil {
-			return createErr
-		}
-		router.NIOs[iface.ID] = nio
-		attachErr := vm.AttachNIO(iface.Slot, iface.Port, nio)
-		if attachErr != nil {
-			return attachErr
-		}
 	}
-	return ctx.Err()
+	return config, nil
 }
 
 func cleanupRouter(router *Router) error {
-	if router.VM != nil {
-		deleteErr := router.VM.Delete()
-		if deleteErr != nil {
-			return errs.Wrap("delete partial router", errs.ErrCleanup, router.Node.ID, deleteErr)
+	if router.Machine != nil {
+		closeErr := router.Machine.Close()
+		if closeErr != nil {
+			return errs.Wrap("delete router", errs.ErrCleanup, router.Node.ID, closeErr)
 		}
-		router.VM = nil
+		router.Machine = nil
 	}
-	var failures []error
-	for id, nio := range router.NIOs {
-		deleteErr := nio.Delete()
-		if deleteErr != nil {
-			failures = append(failures, errs.Wrap("delete partial NIO", errs.ErrCleanup, id, deleteErr))
-			continue
-		}
-		delete(router.NIOs, id)
-	}
-	return errors.Join(failures...)
+	return nil
 }

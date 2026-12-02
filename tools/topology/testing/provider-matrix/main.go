@@ -15,7 +15,6 @@ import (
 	"syscall"
 	"time"
 
-	native "github.com/tethux/dynamips-downgrade"
 	"github.com/tethux/dynamips-downgrade/console"
 	"github.com/tethux/tethux/internal/cleanup"
 	"github.com/tethux/tethux/internal/integration/ios"
@@ -179,12 +178,8 @@ func runNative(ctx context.Context, top *topology.Topology, directory, image, do
 		return hypervisorErr
 	}
 	defer func() { resultErr = errors.Join(resultErr, hypervisor.Close()) }()
-	runtime, runtimeErr := native.New()
-	if runtimeErr != nil {
-		return runtimeErr
-	}
-	routers := &dynamips.Adapter{Runtime: runtime}
-	defer func() { resultErr = errors.Join(resultErr, routers.Close(), runtime.Close()) }()
+	routers := &dynamips.Adapter{}
+	defer func() { resultErr = errors.Join(resultErr, routers.Close()) }()
 	endpoints := &shitnet.Adapter{}
 	defer func() { resultErr = errors.Join(resultErr, endpoints.Close()) }()
 	running, startErr := local.Start(ctx, top, local.Options{

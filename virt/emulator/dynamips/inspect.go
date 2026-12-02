@@ -17,7 +17,7 @@ func (a *Adapter) router(ctx context.Context, id string) (*Router, error) {
 		return nil, errs.New("find router", errs.ErrRuntime, id)
 	}
 	router, exists := a.Routers[id]
-	if !exists || router.VM == nil {
+	if !exists || router.Machine == nil {
 		return nil, errs.New("find router", errs.ErrNotFound, id)
 	}
 	return router, nil
@@ -29,17 +29,17 @@ func (a *Adapter) State(ctx context.Context, id string) (virt.NodeState, error) 
 	if lookupErr != nil {
 		return "", lookupErr
 	}
-	status, statusErr := router.VM.Status()
+	status, statusErr := router.Machine.State()
 	if statusErr != nil {
 		return "", errs.Wrap("read router state", errs.ErrLifecycle, id, statusErr)
 	}
 	var state virt.NodeState
 	switch status {
-	case native.VMHalted, native.VMShutdown:
+	case native.Stopped, native.Halted, native.Failed:
 		state = virt.NodeStopped
-	case native.VMRunning:
+	case native.Running:
 		state = virt.NodeRunning
-	case native.VMSuspended:
+	case native.Paused:
 		state = virt.NodeSuspended
 	default:
 		return "", errs.New("read router state", errs.ErrLifecycle, "unknown native status")

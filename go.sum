@@ -6,6 +6,8 @@ github.com/Microsoft/go-winio v0.6.3-0.20251027160822-ad3df93bed29 h1:0kQAzHq8vL
 github.com/Microsoft/go-winio v0.6.3-0.20251027160822-ad3df93bed29/go.mod h1:ZWa7ssZJT30CCDGJ7fk/2SBTq9BIQrrVjrcss0UW2s0=
 github.com/Microsoft/hcsshim v0.15.0-rc.1 h1:FbbwtQmiD+BVHynGkx5S65JkLyhkEiiTP8nrpmg2SZw=
 github.com/Microsoft/hcsshim v0.15.0-rc.1/go.mod h1:HWvvUPIy9HF6LotILj1G4VyS065rcLQ6tqj6tMUdOfI=
+github.com/VeyasEvilBot/dynamips-downgrade v0.2.29-0.20261202184531-79a97c2fcf79 h1:BF9B70hRP4noJNWHGfB1ftYLHK/zZoudXl8Y+ca83r8=
+github.com/VeyasEvilBot/dynamips-downgrade v0.2.29-0.20261202184531-79a97c2fcf79/go.mod h1:ODAL+llu0h0/ZJb550t63SC2fA4vvc0t4U+OU2NlwvY=
 github.com/census-instrumentation/opencensus-proto v0.2.1/go.mod h1:f6KPmirojxKA12rnyqOA5BBL4O983OfeGPqjHWSTneU=
 github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=
 github.com/cespare/xxhash/v2 v2.3.0/go.mod h1:VGX0DQ3Q6kWi7AoAeZDth3/j3BFtOZR5XLFGgcrjCOs=
@@ -157,8 +159,6 @@ github.com/stretchr/testify v1.8.0/go.mod h1:yNjHg4UonilssWZ8iaSj1OCr/vHnekPRkoO
 github.com/stretchr/testify v1.8.1/go.mod h1:w2LPCIKwWwSfY2zedu0+kehJoqGctiVI29o6fzry7u4=
 github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu7U=
 github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
-github.com/tethux/dynamips-downgrade v0.2.28 h1:JeI3tJuxgQ/HDVG2mQ1cNwwnVthSrruw7US8fh4LKcM=
-github.com/tethux/dynamips-downgrade v0.2.28/go.mod h1:ODAL+llu0h0/ZJb550t63SC2fA4vvc0t4U+OU2NlwvY=
 github.com/tethux/repolint v0.3.0 h1:cTbsxpX1JOlr8JUMaIrbUNlVoCPjzChnD89LQlhKBmw=
 github.com/tethux/repolint v0.3.0/go.mod h1:qi5FydQ7tZsWSvripXnBft+5PYmpn/108skBzcnwfLU=
 github.com/tethux/shitnet v0.0.4-0.20261024192305-394f7db78a86 h1:orA36Oeoox5n9+VSO9PEDL+iQ6V45vjFRH7GTzbxF/I=
