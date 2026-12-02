@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
-	native "github.com/tethux/dynamips-downgrade"
 	"github.com/tethux/dynamips-downgrade/console"
 	"github.com/tethux/tethux/storage"
 	localstorage "github.com/tethux/tethux/storage/local"
@@ -65,16 +64,12 @@ func dynamipsCmd() *cobra.Command {
 				defer cancel()
 				ctx = timed
 			}
-			runtime, runtimeErr := native.New()
-			if runtimeErr != nil {
-				return runtimeErr
-			}
-			adapter := &dynamips.Adapter{Runtime: runtime}
+			adapter := &dynamips.Adapter{}
 			var resources *dynamips.PreparedResources
 			defer func() {
 				cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 				defer cancel()
-				resultErr = errors.Join(resultErr, manager.Delete(cleanupCtx, adapter, name, resources), adapter.Close(), runtime.Close())
+				resultErr = errors.Join(resultErr, manager.Delete(cleanupCtx, adapter, name, resources), adapter.Close())
 			}()
 			_, prepared, createErr := manager.Create(ctx, adapter, cfg)
 			resources = prepared

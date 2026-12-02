@@ -17,7 +17,7 @@ import (
 	"github.com/tethux/tethux/virt/emulator/dynamips/errs"
 )
 
-func testStoredState(t *testing.T, adapter *Adapter) {
+func testStoredState(t *testing.T, adapter *Adapter, image string) {
 	t.Helper()
 	root := t.TempDir()
 	store, storageErr := local.New(root)
@@ -33,7 +33,7 @@ func testStoredState(t *testing.T, adapter *Adapter) {
 	configs := []*Config{
 		{
 			Config: emulator.Config{NodeConfig: virt.NodeConfig{
-				ID: "stored-one", Name: "stored-one", Image: "unused-ios.bin",
+				ID: "stored-one", Name: "stored-one", Image: image,
 			}},
 			State:      storage.Ref{Provider: store.Name(), Key: "routers/one"},
 			Platform:   PlatformConfig{Name: "c7200", C7200: &C7200Config{NPE: "npe-400"}},
@@ -41,7 +41,7 @@ func testStoredState(t *testing.T, adapter *Adapter) {
 		},
 		{
 			Config: emulator.Config{NodeConfig: virt.NodeConfig{
-				ID: "stored-two", Name: "stored-two", Image: "unused-ios.bin",
+				ID: "stored-two", Name: "stored-two", Image: image,
 			}},
 			State:      storage.Ref{Provider: store.Name(), Key: "routers/two"},
 			Platform:   PlatformConfig{Name: "c7200", C7200: &C7200Config{NPE: "npe-400"}},
@@ -63,7 +63,7 @@ func testStoredState(t *testing.T, adapter *Adapter) {
 			t.Fatal(createErr)
 		}
 		statePath := resources.State.Location.Value
-		for _, filename := range []string{"nvram", "lock", "log.txt"} {
+		for _, filename := range []string{"nvram", "bootflash"} {
 			if _, statErr := os.Stat(filepath.Join(statePath, filename)); statErr != nil {
 				t.Fatalf("state file %s: %v", filename, statErr)
 			}
@@ -92,9 +92,6 @@ func testStoredState(t *testing.T, adapter *Adapter) {
 		if _, statErr := os.Stat(filepath.Join(statePath, "nvram")); statErr != nil {
 			t.Fatalf("native deletion removed durable NVRAM: %v", statErr)
 		}
-		if _, statErr := os.Stat(filepath.Join(statePath, "lock")); !errors.Is(statErr, fs.ErrNotExist) {
-			t.Fatalf("native deletion retained the VM lock: %v", statErr)
-		}
 		original := cfg.StartupConfig
 		cfg.StartupConfig, cfg.PrivateConfig = nil, nil
 		_, resources, reopenErr := manager.Create(ctx, adapter, cfg)
@@ -102,9 +99,9 @@ func testStoredState(t *testing.T, adapter *Adapter) {
 		if reopenErr != nil {
 			t.Fatal(reopenErr)
 		}
-		saved, extractErr := adapter.Routers[cfg.ID].VM.ExtractConfig()
-		if extractErr != nil || !bytes.Equal(saved.Startup, original) {
-			t.Fatalf("persisted startup config differs: got=%q error=%v", saved.Startup, extractErr)
+		saved, _, readErr := adapter.Routers[cfg.ID].Machine.ReadConfig()
+		if readErr != nil || !bytes.Equal(saved, original) {
+			t.Fatalf("persisted startup config differs: got=%q error=%v", saved, readErr)
 		}
 	}
 }

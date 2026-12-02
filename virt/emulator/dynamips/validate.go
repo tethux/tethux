@@ -28,8 +28,8 @@ func validateConfig(cfg *RuntimeConfig) error {
 	default:
 		return errs.New("validate router", errs.ErrUnsupported, cfg.Platform.Name)
 	}
-	if cfg.Platform.Chassis != "" || (cfg.Platform.MAC != nil && cfg.Platform.Name != "c7200") {
-		return errs.New("validate router", errs.ErrUnsupported, "generic chassis and MAC setters need native bindings")
+	if strings.ContainsRune(cfg.Platform.Chassis, '\x00') {
+		return errs.New("validate router", errs.ErrConfig, "chassis contains NUL")
 	}
 	if cfg.Platform.C7200 != nil {
 		if cfg.Platform.Name != "c7200" {

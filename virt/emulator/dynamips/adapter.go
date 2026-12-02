@@ -7,10 +7,9 @@ import (
 	"github.com/tethux/tethux/virt/emulator"
 )
 
-// Adapter creates routers using a caller-owned native runtime.
-// Calls must be externally serialized.
+// Adapter creates native routers. Each router owns an independent native
+// machine. Calls must be externally serialized.
 type Adapter struct {
-	Runtime *native.Runtime
 	Routers map[string]*Router
 }
 
@@ -24,12 +23,11 @@ func (a *Adapter) Info() virt.ProviderInfo {
 	}
 }
 
-// Router groups the native handles owned by one router.
+// Router groups the native machine owned by one router.
 type Router struct {
 	Node            emulator.Node
 	InstanceID      int32
 	EnhancedConsole bool
 	StateDirectory  string
-	VM              *native.VM
-	NIOs            map[string]*native.NIO
+	Machine         *native.Machine
 }

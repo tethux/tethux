@@ -15,7 +15,6 @@ import (
 	"github.com/tethux/tethux/internal/cleanup"
 
 	"github.com/spf13/cobra"
-	native "github.com/tethux/dynamips-downgrade"
 	topologymodel "github.com/tethux/tethux/topology"
 	"github.com/tethux/tethux/topology/errs"
 	"github.com/tethux/tethux/topology/local"
@@ -86,12 +85,8 @@ func newRunCmd() *cobra.Command {
 			}
 			var routers *dynamips.Adapter
 			if hasRouters {
-				runtime, runtimeErr := native.New()
-				if runtimeErr != nil {
-					return runtimeErr
-				}
-				routers = &dynamips.Adapter{Runtime: runtime}
-				defer func() { resultErr = errors.Join(resultErr, routers.Close(), runtime.Close()) }()
+				routers = &dynamips.Adapter{}
+				defer func() { resultErr = errors.Join(resultErr, routers.Close()) }()
 			}
 			logger := slog.New(slog.NewJSONHandler(command.ErrOrStderr(), nil)).With("topology", string(top.ID))
 			var endpoints *shitnet.Adapter

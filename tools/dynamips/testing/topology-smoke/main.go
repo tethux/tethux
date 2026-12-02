@@ -18,7 +18,6 @@ import (
 	"github.com/tethux/tethux/internal/cleanup"
 	"github.com/tethux/tethux/internal/integration/ios"
 
-	native "github.com/tethux/dynamips-downgrade"
 	"github.com/tethux/dynamips-downgrade/console"
 	"github.com/tethux/tethux/topology/local"
 	topologytoml "github.com/tethux/tethux/topology/toml"
@@ -123,12 +122,8 @@ func run(ctx context.Context, image, binary, example string, result *report) (re
 	if decodeErr != nil || closeErr != nil {
 		return errors.Join(decodeErr, closeErr)
 	}
-	runtime, runtimeErr := native.New()
-	if runtimeErr != nil {
-		return runtimeErr
-	}
-	adapter := &dynamips.Adapter{Runtime: runtime}
-	defer func() { resultErr = errors.Join(resultErr, adapter.Close(), runtime.Close()) }()
+	adapter := &dynamips.Adapter{}
+	defer func() { resultErr = errors.Join(resultErr, adapter.Close()) }()
 	phase("native topology and lifecycle")
 	running, startErr := local.Start(ctx, top, local.Options{BasePort: 27100, Dynamips: &local.DynamipsOptions{
 		Provider: adapter, StateRoot: stateRoot, Image: image, ConsoleBasePort: 28100,

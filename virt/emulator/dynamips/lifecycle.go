@@ -17,7 +17,7 @@ func (a *Adapter) Start(ctx context.Context, id string) error {
 	if state == virt.NodeRunning {
 		return nil
 	}
-	return a.changeState(ctx, id, "start router", func(router *Router) error { return router.VM.Start() })
+	return a.changeState(ctx, id, "start router", func(router *Router) error { return router.Machine.Start() })
 }
 
 // Stop stops guest execution while retaining native state files.
@@ -29,17 +29,17 @@ func (a *Adapter) Stop(ctx context.Context, id string) error {
 	if state == virt.NodeStopped {
 		return nil
 	}
-	return a.changeState(ctx, id, "stop router", func(router *Router) error { return router.VM.Stop() })
+	return a.changeState(ctx, id, "stop router", func(router *Router) error { return router.Machine.Stop() })
 }
 
 // Suspend pauses guest execution.
 func (a *Adapter) Suspend(ctx context.Context, id string) error {
-	return a.changeState(ctx, id, "suspend router", func(router *Router) error { return router.VM.Suspend() })
+	return a.changeState(ctx, id, "suspend router", func(router *Router) error { return router.Machine.Pause() })
 }
 
 // Resume resumes a suspended guest.
 func (a *Adapter) Resume(ctx context.Context, id string) error {
-	return a.changeState(ctx, id, "resume router", func(router *Router) error { return router.VM.Resume() })
+	return a.changeState(ctx, id, "resume router", func(router *Router) error { return router.Machine.Resume() })
 }
 
 // Restart stops the router before booting it again.
@@ -63,7 +63,7 @@ func (a *Adapter) changeState(ctx context.Context, id, operation string, change 
 	return stateErr
 }
 
-// Delete releases a router and its attachments while retaining its state files.
+// Delete releases a router while retaining its state files.
 // Failed cleanup remains tracked for retry. Deleting an absent router is safe.
 func (a *Adapter) Delete(ctx context.Context, id string) error {
 	if contextErr := ctx.Err(); contextErr != nil {

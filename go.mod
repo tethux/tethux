@@ -83,3 +83,5 @@ require (
 )
 
 tool github.com/tethux/repolint/cmd/repolint
+
+replace github.com/tethux/dynamips-downgrade => github.com/VeyasEvilBot/dynamips-downgrade v0.2.29-0.20261202223358-1d08f25bc673

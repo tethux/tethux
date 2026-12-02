@@ -9,8 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 
-	native "github.com/tethux/dynamips-downgrade"
-
 	"github.com/tethux/tethux/internal/cleanup"
 	"github.com/tethux/tethux/runtime/errs"
 	runtimepb "github.com/tethux/tethux/runtime/pb"
@@ -28,7 +26,6 @@ type Manager struct {
 	// Native providers require externally serialized lifecycle operations.
 	operations  chan struct{}
 	runs        map[topology.ID]*managedTopology
-	native      *native.Runtime
 	closed      bool
 	nextUDP     int
 	nextConsole int
@@ -107,15 +104,7 @@ func (m *Manager) Apply(ctx context.Context, definition []byte) (*runtimepb.Appl
 			cancel()
 			return nil, errs.New("apply topology", errs.ErrConfig, "runtime state directory is required")
 		}
-		if m.native == nil {
-			engine, engineErr := native.New()
-			if engineErr != nil {
-				cancel()
-				return nil, errs.Wrap("initialize Dynamips", errs.ErrTopology, string(top.ID), engineErr)
-			}
-			m.native = engine
-		}
-		entry.routers = &dynamips.Adapter{Runtime: m.native}
+		entry.routers = &dynamips.Adapter{}
 		options.Dynamips = &local.DynamipsOptions{Provider: entry.routers, StateRoot: filepath.Join(m.stateDir, "routers"), ConsoleBasePort: m.nextConsole}
 	}
 	if hasEndpoints {
@@ -171,13 +160,6 @@ func (m *Manager) Close(ctx context.Context) error {
 			failures = append(failures, closeErr)
 		} else {
 			delete(m.runs, id)
-		}
-	}
-	if len(m.runs) == 0 && m.native != nil {
-		if closeErr := m.native.Close(); closeErr != nil {
-			failures = append(failures, closeErr)
-		} else {
-			m.native = nil
 		}
 	}
 	return errors.Join(failures...)
